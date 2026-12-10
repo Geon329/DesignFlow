@@ -1,0 +1,1656 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MOTE—4 · Pocket Granular Field Instrument</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #0c0d0c;
+      --ink-muted: #6e6e69;
+      --ink-display-muted: #8e8e89;
+      --accent-orange: #e84a1b;
+      --oled-mint: #9ef0ce;
+      --plumb-l: 2.06%;
+      --plumb-m1: 34.34%;
+      --plumb-m2: 66.67%;
+      --plumb-r: 2.06%;
+      --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-sans: "Inter", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      position: relative;
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: clip;
+    }
+
+    a, button {
+      font-family: inherit;
+    }
+
+    a:focus, button:focus {
+      outline: none;
+    }
+
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 4px;
+    }
+
+    /* Background Water & Acoustic Wave-Ripple Canvas (radiates from behind clicked cards) */
+    .ambient-wave-layer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 380ms ease;
+    }
+
+    .ambient-wave-layer.is-live {
+      opacity: 1;
+    }
+
+    /* Top razor-thin scroll telemetry hairline (hidden at y=0 rest) */
+    .scroll-hairline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--ink);
+      transform-origin: left center;
+      transform: scaleX(0);
+      opacity: 0;
+      z-index: 40;
+      pointer-events: none;
+      transition: opacity 240ms ease;
+    }
+
+    /* Masked Swiss Baseline Line Unveil */
+    .line-mask {
+      display: block;
+      overflow: hidden;
+    }
+
+    .line-inner {
+      display: block;
+      will-change: transform, opacity;
+    }
+
+    @keyframes baselineRise {
+      0% {
+        transform: translate3d(0, 14%, 0);
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(0, 0, 0);
+        opacity: 1;
+      }
+    }
+
+    .hero .line-inner {
+      animation: baselineRise 640ms var(--ease-expo) both;
+    }
+
+    .hero .line-mask:nth-child(2) .line-inner {
+      animation-delay: 65ms;
+    }
+
+    .beat-lead-line {
+      transform: translate3d(0, 106%, 0);
+      transition: transform 760ms var(--ease-expo);
+    }
+
+    .is-revealed .beat-lead-line {
+      transform: translate3d(0, 0, 0);
+    }
+
+    .line-mask:nth-child(2) .beat-lead-line {
+      transition-delay: 70ms;
+    }
+
+    .line-mask:nth-child(3) .beat-lead-line {
+      transition-delay: 140ms;
+    }
+
+    /* =====================================================================
+       BEAT 1 — PLUMB-LINE HERO ([A-1], FLUID FLOW, TRANSPARENT BACKDROP)
+       ===================================================================== */
+    .hero {
+      position: relative;
+      z-index: 1;
+      min-height: min(100svh, 56.25vw);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: transparent;
+    }
+
+    .hero-upper {
+      position: relative;
+      width: 100%;
+      padding: clamp(20px, 1.79vw, 34px) 0 clamp(24px, 3.3vw, 56px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1 0 auto;
+      will-change: transform, opacity;
+    }
+
+    .top-nav {
+      display: grid;
+      grid-template-columns: minmax(0, 32.28fr) minmax(0, 32.33fr) minmax(0, 31.27fr);
+      align-items: center;
+      padding: 0 var(--plumb-r) 0 var(--plumb-l);
+      min-height: 28px;
+      font-size: 13.5px;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+
+    .top-nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: opacity 200ms ease, transform 240ms var(--ease-expo);
+    }
+
+    .top-nav a:hover {
+      opacity: 0.55;
+    }
+
+    .nav-brand {
+      justify-self: start;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-group {
+      justify-self: start;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 22px;
+    }
+
+    .nav-right-cluster {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .top-nav a.nav-order {
+      color: var(--ink-muted);
+    }
+
+    .hero-statement {
+      padding: clamp(32px, 9.95vw, 152px) 10% 0 var(--plumb-l);
+    }
+
+    .hero-statement h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 4.55vw, 4.2rem);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.044em;
+      color: var(--ink);
+    }
+
+    .display-cta {
+      margin: 0.24em 0 0 -6px;
+      padding: 4px 6px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22em;
+      font-size: clamp(1.9rem, 4.55vw, 4.2rem);
+      font-weight: 500;
+      line-height: 1.02;
+      letter-spacing: -0.044em;
+      color: var(--ink-display-muted);
+      transition: opacity 220ms ease, transform 280ms var(--ease-expo);
+      text-align: left;
+    }
+
+    .display-cta:hover,
+    .display-cta[aria-pressed="true"] {
+      opacity: 0.85;
+      color: var(--ink);
+    }
+
+    .display-cta:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .cta-arrow {
+      width: 0.72em;
+      height: 0.58em;
+      flex: 0 0 auto;
+      transform: translate3d(0, 0.03em, 0);
+      transition: transform 280ms var(--ease-expo);
+    }
+
+    .display-cta:hover .cta-arrow,
+    .display-cta[aria-pressed="true"] .cta-arrow {
+      transform: translate3d(0.11em, 0.03em, 0);
+    }
+
+    .hero-strip {
+      width: 100%;
+      aspect-ratio: 1440 / 366;
+      min-height: 220px;
+      display: grid;
+      grid-template-columns: 66.15fr 33.33fr;
+      column-gap: 0.52%;
+      background: transparent;
+      overflow: hidden;
+      flex: 0 0 auto;
+      will-change: transform;
+    }
+
+    .plate {
+      position: relative;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #161813;
+    }
+
+    .plate img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      will-change: transform;
+    }
+
+    /* =====================================================================
+       CURTAIN SHELL (TRANSPARENT SO BACKGROUND WAVE LAYER SHOWS THROUGH)
+       ===================================================================== */
+    .curtain-stage {
+      position: relative;
+      z-index: 1;
+      background: transparent;
+    }
+
+    /* =====================================================================
+       BEAT 2 — FIELD NOTES 3-COLUMN TRIPTYCH ([S2-2], NEVER CLIPS ON ZOOM)
+       ===================================================================== */
+    .beat-field {
+      position: relative;
+      z-index: 1;
+      padding: clamp(44px, 5.96vw, 96px) var(--plumb-r) clamp(32px, 2.5vw, 46px) var(--plumb-l);
+      background: transparent;
+    }
+
+    .field-header {
+      display: grid;
+      grid-template-columns: minmax(0, 32.28fr) minmax(0, 63.60fr);
+      align-items: start;
+      margin-bottom: clamp(32px, 7.71vw, 120px);
+    }
+
+    .section-kicker {
+      padding-top: 0.35em;
+      font-size: 13.5px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: var(--ink-muted);
+    }
+
+    .field-lead {
+      margin: 0;
+      font-size: clamp(1.32rem, 2.04vw, 1.95rem);
+      font-weight: 500;
+      line-height: 1.24;
+      letter-spacing: -0.032em;
+      color: var(--ink);
+    }
+
+    .triptych-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 1.04vw;
+      align-items: start;
+    }
+
+    .capture-card {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    .capture-card:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 4px;
+    }
+
+    .capture-photo {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      background: #141711;
+      display: block;
+      flex: 0 0 auto;
+    }
+
+    .capture-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      will-change: transform;
+      transition: transform 520ms var(--ease-expo);
+    }
+
+    .capture-card:hover .capture-photo img {
+      transform: scale(1.022);
+    }
+
+    .capture-caption {
+      padding: 13px 0 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 0 0 auto;
+      width: 100%;
+    }
+
+    .capture-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .capture-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      letter-spacing: -0.005em;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      transition: opacity 200ms ease;
+    }
+
+    .capture-card[aria-pressed="true"] .capture-status {
+      color: var(--ink);
+    }
+
+    .micro-arrow {
+      width: 11px;
+      height: 10px;
+      flex: 0 0 auto;
+      transition: transform 240ms var(--ease-expo);
+    }
+
+    .capture-card:hover .micro-arrow {
+      transform: translate3d(3px, 0, 0);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-orange);
+      opacity: 0;
+      transform: scale(0.6);
+      transition: opacity 200ms ease, transform 240ms var(--ease-expo);
+    }
+
+    .capture-card[aria-pressed="true"] .live-dot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* =====================================================================
+       BEAT 3 — HAND MONOGRAPH & UNBOXED SWISS SPECS ([S3-1])
+       ===================================================================== */
+    .beat-specs {
+      position: relative;
+      z-index: 1;
+      padding: clamp(24px, 2.06vw, 34px) var(--plumb-r) clamp(24px, 2.1vw, 34px) var(--plumb-l);
+      display: grid;
+      grid-template-columns: minmax(0, 31.25fr) minmax(0, 5.49fr) minmax(0, 59.14fr);
+      align-items: stretch;
+      background: transparent;
+    }
+
+    .specs-photo {
+      grid-column: 1;
+      margin: 0;
+      width: 100%;
+      aspect-ratio: 3 / 5;
+      overflow: hidden;
+      background: #141711;
+    }
+
+    .specs-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      will-change: transform;
+    }
+
+    .specs-copy-col {
+      grid-column: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: clamp(32px, 5vw, 72px);
+      padding: clamp(16px, 3.45vw, 52px) 0 clamp(14px, 2.4vw, 38px);
+    }
+
+    .specs-headline {
+      margin: 0;
+      max-width: 96%;
+      font-size: clamp(1.85rem, 4.1vw, 3.85rem);
+      font-weight: 500;
+      line-height: 1.11;
+      letter-spacing: -0.038em;
+      color: var(--ink);
+    }
+
+    .spec-grid {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 27.87fr 29.33fr;
+      gap: 32px 24px;
+    }
+
+    .spec-item dt {
+      font-size: 12.5px;
+      font-weight: 400;
+      line-height: 1.3;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .spec-item dd {
+      margin: 0;
+      max-width: 34ch;
+      font-size: 15.5px;
+      font-weight: 500;
+      line-height: 1.38;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    /* =====================================================================
+       BEAT 4 — PANORAMIC SLEEVE & DISPLAY COLOPHON ([S4-1])
+       ===================================================================== */
+    .beat-colophon {
+      position: relative;
+      z-index: 1;
+      padding: clamp(24px, 2.06vw, 34px) var(--plumb-r) clamp(24px, 2.04vw, 34px) var(--plumb-l);
+      background: transparent;
+    }
+
+    .sleeve-photo {
+      margin: 0;
+      width: 100%;
+      aspect-ratio: 2607 / 907;
+      overflow: hidden;
+      background: #141711;
+    }
+
+    .sleeve-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      will-change: transform;
+    }
+
+    .batch-block {
+      margin-top: clamp(24px, 2.58vw, 42px);
+      padding-right: 6%;
+    }
+
+    .batch-headline {
+      margin: 0;
+      font-size: clamp(1.9rem, 4.35vw, 4.05rem);
+      font-weight: 500;
+      line-height: 1.12;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+    }
+
+    .batch-block .display-cta {
+      font-size: clamp(1.9rem, 4.35vw, 4.05rem);
+      margin-top: 0.14em;
+    }
+
+    .colophon-bar {
+      margin-top: clamp(32px, 4.3vw, 68px);
+      display: grid;
+      grid-template-columns: minmax(0, 32.28fr) minmax(0, 32.33fr) minmax(0, 31.27fr);
+      align-items: center;
+      min-height: 26px;
+      font-size: 12.5px;
+      line-height: 1.3;
+      color: var(--ink-muted);
+    }
+
+    .colophon-bar > span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      white-space: nowrap;
+    }
+
+    .colophon-brand {
+      justify-self: start;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .colophon-studio {
+      justify-self: start;
+    }
+
+    .colophon-right {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .colophon-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .colophon-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      color: var(--ink-muted);
+      text-decoration: none;
+      transition: opacity 200ms ease;
+    }
+
+    .colophon-links a:hover {
+      opacity: 0.65;
+    }
+
+    .colophon-year {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* =====================================================================
+       REDUCED MOTION & MOBILE RESPONSIVE FLOOR
+       ===================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .beat-lead-line,
+      .line-inner {
+        transform: none !important;
+        opacity: 1 !important;
+      }
+      .plate img,
+      .capture-photo img,
+      .specs-photo img,
+      .sleeve-photo img {
+        transform: none !important;
+      }
+      .scroll-hairline,
+      .ambient-wave-layer {
+        display: none;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .hero {
+        min-height: 0;
+      }
+
+      .hero-upper {
+        flex: none;
+        padding: 16px 20px 32px;
+      }
+
+      .top-nav {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        padding: 0;
+      }
+
+      .top-nav a,
+      .nav-brand {
+        min-height: 44px;
+        padding: 0 4px;
+        font-size: 13px;
+      }
+
+      .nav-group {
+        gap: 4px 12px;
+      }
+
+      .hero-statement {
+        padding: 36px 0 0;
+      }
+
+      .hero-statement h1,
+      .display-cta,
+      .batch-headline,
+      .batch-block .display-cta {
+        font-size: clamp(1.8rem, 7.6vw, 2.35rem);
+        line-height: 1.14;
+      }
+
+      .display-cta {
+        min-height: 44px;
+        margin: 8px 0 0 -6px;
+      }
+
+      .hero-strip {
+        aspect-ratio: auto;
+        min-height: 0;
+        grid-template-columns: 1fr;
+        row-gap: 6px;
+      }
+
+      .plate {
+        aspect-ratio: 16 / 10;
+      }
+
+      .beat-field {
+        padding: 56px 20px;
+      }
+
+      .field-header {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        margin-bottom: 28px;
+      }
+
+      .field-lead {
+        font-size: clamp(1.35rem, 5.4vw, 1.7rem);
+      }
+
+      .triptych-grid {
+        grid-template-columns: 1fr;
+        row-gap: 28px;
+      }
+
+      .capture-status {
+        min-height: 24px;
+      }
+
+      .beat-specs {
+        padding: 20px 20px 56px;
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .specs-photo {
+        grid-column: 1;
+        aspect-ratio: 3 / 4;
+      }
+
+      .specs-copy-col {
+        grid-column: 1;
+        padding: 0;
+        gap: 28px;
+      }
+
+      .specs-headline {
+        font-size: clamp(1.7rem, 6.8vw, 2.2rem);
+        max-width: 100%;
+      }
+
+      .spec-grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+
+      .beat-colophon {
+        padding: 20px 20px 44px;
+      }
+
+      .sleeve-photo {
+        aspect-ratio: 16 / 9;
+      }
+
+      .batch-block {
+        margin-top: 28px;
+        padding-right: 0;
+      }
+
+      .colophon-bar {
+        margin-top: 40px;
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .colophon-right {
+        flex-wrap: wrap;
+      }
+
+      .colophon-bar > span,
+      .colophon-links a,
+      .colophon-year {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas class="ambient-wave-layer" id="ambientWaveLayer" aria-hidden="true"></canvas>
+  <div class="scroll-hairline" id="scrollHairline" aria-hidden="true"></div>
+
+  <section class="hero is-revealed" id="instrument" aria-label="MOTE-4 overview">
+    <div class="hero-upper" id="heroUpper">
+      <header>
+        <nav class="top-nav" aria-label="Primary">
+          <a class="nav-brand" href="#instrument">mote</a>
+          <div class="nav-group">
+            <a href="#instrument">Instrument</a>
+            <a href="#field-notes">Field Notes</a>
+            <a href="#specs">Specs</a>
+          </div>
+          <div class="nav-right-cluster">
+            <a class="nav-batch" href="#preorder">Batch 01</a>
+            <a class="nav-order" href="#preorder">Pre-order</a>
+          </div>
+        </nav>
+      </header>
+
+      <div class="hero-statement">
+        <h1>
+          <span class="line-mask"><span class="line-inner">Three seconds of wild rain and wind,</span></span>
+          <span class="line-mask"><span class="line-inner">held forever in milled aluminum.</span></span>
+        </h1>
+        <button type="button" class="display-cta" id="heroAuditionBtn" aria-pressed="false">
+          <span id="heroAuditionLabel">Audition field captures</span>
+          <svg class="cta-arrow" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+            <path d="M2 14H32M21 3L32 14L21 25" stroke="currentColor" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-strip" id="heroStrip">
+      <figure class="plate">
+        <img
+          src="assets/field-stream-mote4.jpg"
+          alt="MOTE-4 bead-blasted aluminum granular synthesizer resting outdoors on wet mossy basalt beside a forest stream"
+          width="1802"
+          height="691"
+          fetchpriority="high"
+        />
+      </figure>
+      <figure class="plate">
+        <img
+          src="assets/studio-knob-hand.jpg"
+          alt="Hand adjusting MOTE-4 knurled signal-orange rotary encoder on a pale timber table"
+          width="904"
+          height="691"
+          fetchpriority="high"
+        />
+      </figure>
+    </div>
+  </section>
+
+  <main class="curtain-stage" id="curtainStage">
+    <section class="beat-field" id="field-notes" aria-labelledby="field-notes-title">
+      <div class="field-header">
+        <span class="section-kicker" id="field-notes-title">Field Notes</span>
+        <h2 class="field-lead">
+          <span class="line-mask"><span class="beat-lead-line">Every landscape holds a three-second acoustic fingerprint.</span></span>
+          <span class="line-mask"><span class="beat-lead-line">Select a field capture to hear its live granular cloud.</span></span>
+        </h2>
+      </div>
+
+      <div class="triptych-grid" role="group" aria-label="Three-second field capture recordings">
+        <button type="button" class="capture-card" data-tape="rain" aria-pressed="false">
+          <span class="capture-photo">
+            <img
+              class="parallax-img"
+              data-amp="24"
+              src="assets/s2-hin-lad-rain.jpg"
+              alt="MOTE-4 OLED glowing mint dot-cloud waveform outdoors in the rain on mossy basalt"
+              width="850"
+              height="849"
+            />
+          </span>
+          <span class="capture-caption">
+            <strong class="capture-title">Hin Lad Rain &amp; Stream</strong>
+            <span class="capture-status">
+              <span class="status-label">00:03.0 · Audition</span>
+              <svg class="micro-arrow" viewBox="0 0 14 12" fill="none" aria-hidden="true">
+                <path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" />
+              </svg>
+              <span class="live-dot" aria-hidden="true"></span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="capture-card" data-tape="wind" aria-pressed="false">
+          <span class="capture-photo">
+            <img
+              class="parallax-img"
+              data-amp="34"
+              src="assets/s2-cedar-ridge-wind.jpg"
+              alt="MOTE-4 resting on weathered mountain cedar planks amidst pine needles"
+              width="851"
+              height="849"
+            />
+          </span>
+          <span class="capture-caption">
+            <strong class="capture-title">Cedar Ridge Wind</strong>
+            <span class="capture-status">
+              <span class="status-label">00:03.0 · Audition</span>
+              <svg class="micro-arrow" viewBox="0 0 14 12" fill="none" aria-hidden="true">
+                <path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" />
+              </svg>
+              <span class="live-dot" aria-hidden="true"></span>
+            </span>
+          </span>
+        </button>
+
+        <button type="button" class="capture-card" data-tape="moss" aria-pressed="false">
+          <span class="capture-photo">
+            <img
+              class="parallax-img"
+              data-amp="44"
+              src="assets/s2-morning-moss.jpg"
+              alt="MOTE-4 illuminated by morning raking daylight on an architectural concrete studio sill"
+              width="850"
+              height="849"
+            />
+          </span>
+          <span class="capture-caption">
+            <strong class="capture-title">Morning Moss Harmonics</strong>
+            <span class="capture-status">
+              <span class="status-label">00:03.0 · Audition</span>
+              <svg class="micro-arrow" viewBox="0 0 14 12" fill="none" aria-hidden="true">
+                <path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" stroke-linecap="square" />
+              </svg>
+              <span class="live-dot" aria-hidden="true"></span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section class="beat-specs" id="specs" aria-labelledby="specs-title">
+      <figure class="specs-photo">
+        <img
+          class="parallax-img"
+          data-amp="38"
+          src="assets/s3-hand-monograph.jpg"
+          alt="Hand cradling pocket-sized milled 6061 aluminum MOTE-4 outdoors over dark mossy volcanic stone"
+          width="850"
+          height="1417"
+        />
+      </figure>
+
+      <div class="specs-copy-col">
+        <h2 class="specs-headline" id="specs-title">
+          <span class="line-mask"><span class="beat-lead-line">Milled from a solid block</span></span>
+          <span class="line-mask"><span class="beat-lead-line">of 6061 aluminum. Four</span></span>
+          <span class="line-mask"><span class="beat-lead-line">encoders, zero menus.</span></span>
+        </h2>
+
+        <dl class="spec-grid">
+          <div class="spec-item">
+            <dt>Enclosure</dt>
+            <dd>Unibody 6061-T6 bead-blasted aluminum, 92 × 62 × 16 mm</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Granular Engine</dt>
+            <dd>48 kHz / 24-bit stereo loop, 64 simultaneous Hann grains</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Tactile Surface</dt>
+            <dd>Three brushed detents + one knurled signal-orange encoder</dd>
+          </div>
+          <div class="spec-item">
+            <dt>Monitor &amp; Cell</dt>
+            <dd>Flush 1.3-inch OLED particle scope, USB-C 14-hour battery</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer class="beat-colophon" id="preorder" aria-label="Batch 01 reservation and studio colophon">
+    <figure class="sleeve-photo">
+      <img
+        class="parallax-img"
+        data-amp="32"
+        src="assets/s4-felt-sleeve.jpg"
+        alt="MOTE-4 tucked half-inside its charcoal wool-felt and laminated ash-wood field sleeve on dark wet stone"
+        width="2607"
+        height="907"
+      />
+    </figure>
+
+    <div class="batch-block">
+      <p class="batch-headline">
+        <span class="line-mask"><span class="beat-lead-line">Seoul Batch 01 — 250 numbered units.</span></span>
+      </p>
+      <button type="button" class="display-cta" id="reserveBtn" aria-pressed="false">
+        <span id="reserveLabel">Reserve for $340</span>
+        <svg class="cta-arrow" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+          <path d="M2 14H32M21 3L32 14L21 25" stroke="currentColor" stroke-width="3.4" stroke-linecap="square" stroke-linejoin="miter" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="colophon-bar">
+      <span class="colophon-brand">mote</span>
+      <span class="colophon-studio">Seoul Instrument Workshop</span>
+      <div class="colophon-right">
+        <div class="colophon-links">
+          <a href="#field-notes">Field Notes</a>
+          <a href="#specs">Specs</a>
+          <a href="#instrument">Manual</a>
+        </div>
+        <span class="colophon-year">© 2026</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const hero = document.getElementById('instrument');
+      const heroUpper = document.getElementById('heroUpper');
+      const heroStrip = document.getElementById('heroStrip');
+      const scrollHairline = document.getElementById('scrollHairline');
+      const fieldBeat = document.getElementById('field-notes');
+      const specsBeat = document.getElementById('specs');
+      const preorderBeat = document.getElementById('preorder');
+      const heroAuditionBtn = document.getElementById('heroAuditionBtn');
+      const heroAuditionLabel = document.getElementById('heroAuditionLabel');
+      const reserveBtn = document.getElementById('reserveBtn');
+      const reserveLabel = document.getElementById('reserveLabel');
+      const waveCanvas = document.getElementById('ambientWaveLayer');
+      const cards = Array.from(document.querySelectorAll('.capture-card'));
+      const beats = [hero, fieldBeat, specsBeat, preorderBeat];
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+      // =====================================================================
+      // 1. MULTI-ZOOM SAFE REVEAL, PARALLAX & SCROLL-LINKED DEPTH
+      // =====================================================================
+      function revealVisibleBeats(vhOverride) {
+        const vh = vhOverride || window.innerHeight || 810;
+        beats.forEach((beat) => {
+          if (!beat || beat.classList.contains('is-revealed')) return;
+          const r = beat.getBoundingClientRect();
+          if (r.top <= vh * 1.04) {
+            beat.classList.add('is-revealed');
+          }
+        });
+      }
+
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-revealed');
+              }
+            });
+          },
+          { rootMargin: '120px 0px 120px 0px', threshold: 0.01 }
+        );
+        beats.slice(1).forEach((beat) => {
+          if (beat) io.observe(beat);
+        });
+      }
+
+      function updateScrollMotion(sy, vh) {
+        const effectiveVh = Math.max(240, vh || window.innerHeight || 810);
+        const isMobile = window.innerWidth <= 768;
+        if (reducedMotion || isMobile) {
+          beats.forEach((b) => b.classList.add('is-revealed'));
+          heroUpper.style.transform = '';
+          heroUpper.style.opacity = '';
+          heroStrip.style.transform = '';
+          document.querySelectorAll('.parallax-img').forEach((img) => { img.style.transform = ''; });
+          if (scrollHairline) {
+            scrollHairline.style.opacity = '0';
+            scrollHairline.style.transform = 'scaleX(0)';
+          }
+          return;
+        }
+
+        const heroH = Math.max(1, hero.offsetHeight || effectiveVh);
+        const docTotalH = document.documentElement.scrollHeight || (heroH + fieldBeat.offsetHeight + specsBeat.offsetHeight + preorderBeat.offsetHeight);
+        const maxScroll = Math.max(1, docTotalH - effectiveVh);
+        const pGlobal = clamp(sy / maxScroll, 0, 1);
+
+        if (scrollHairline) {
+          scrollHairline.style.opacity = sy > 4 ? '1' : '0';
+          scrollHairline.style.transform = `scaleX(${pGlobal.toFixed(4)})`;
+        }
+
+        const heroCover = clamp(sy / heroH, 0, 1);
+        if (heroCover <= 0.001) {
+          heroUpper.style.transform = 'translate3d(0,0,0)';
+          heroUpper.style.opacity = '1';
+          heroStrip.style.transform = 'translate3d(0,0,0) scale(1)';
+        } else {
+          heroUpper.style.transform = `translate3d(0,${(-heroCover * 24).toFixed(2)}px,0)`;
+          heroUpper.style.opacity = (1 - heroCover * 0.35).toFixed(3);
+          heroStrip.style.transform = `translate3d(0,${(heroCover * 28).toFixed(2)}px,0) scale(${(1 - heroCover * 0.02).toFixed(4)})`;
+        }
+
+        for (let idx = 1; idx < beats.length; idx++) {
+          const beat = beats[idx];
+          if (!beat) continue;
+          const relTop = beat.getBoundingClientRect().top;
+          const u = clamp(relTop / effectiveVh, -1, 1);
+
+          // Multi-zoom safe reveal: any beat entering or visible within viewport reveals cleanly
+          if (relTop <= effectiveVh * 1.04) {
+            beat.classList.add('is-revealed');
+          }
+
+          // Inner-aperture optical parallax (strictly 0 when docked at beat top)
+          const imgs = beat.querySelectorAll('.parallax-img');
+          imgs.forEach((img) => {
+            const amp = Number(img.dataset.amp || '30');
+            if (Math.abs(relTop) < 8) {
+              img.style.transform = 'translate3d(0,0,0) scale(1)';
+            } else {
+              const sc = 1 + Math.abs(u) * 0.055;
+              const ty = -u * amp;
+              img.style.transform = `translate3d(0,${ty.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
+            }
+          });
+        }
+      }
+
+      window.__ceilingUpdateScrollMotion = updateScrollMotion;
+
+      // =====================================================================
+      // 2. CRITICALLY-DAMPED WHEEL INERTIA
+      // =====================================================================
+      let currentY = window.scrollY || 0;
+      let targetY = currentY;
+      let wheelRaf = null;
+      let lastTick = performance.now();
+      let scrollFinishTimer = null;
+
+      function getMaxScroll() {
+        return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      }
+
+      function stepScroll(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
+        lastTick = now;
+        const factor = 1 - Math.exp(-dt * 11.5);
+        currentY += (targetY - currentY) * factor;
+
+        if (Math.abs(targetY - currentY) < 0.45) {
+          currentY = targetY;
+          window.scrollTo(0, currentY);
+          updateScrollMotion(currentY, window.innerHeight || 810);
+          wheelRaf = null;
+          return;
+        }
+        window.scrollTo(0, currentY);
+        updateScrollMotion(currentY, window.innerHeight || 810);
+        wheelRaf = requestAnimationFrame(stepScroll);
+      }
+
+      function animateScrollTo(destY) {
+        targetY = clamp(destY, 0, getMaxScroll());
+        if (reducedMotion || window.innerWidth <= 768) {
+          currentY = targetY;
+          window.scrollTo(0, currentY);
+          updateScrollMotion(currentY, window.innerHeight || 810);
+          return;
+        }
+        if (!wheelRaf) {
+          lastTick = performance.now();
+          wheelRaf = requestAnimationFrame(stepScroll);
+        }
+      }
+
+      window.addEventListener('wheel', (e) => {
+        if (reducedMotion || window.innerWidth <= 768 || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        targetY = clamp(targetY + e.deltaY, 0, getMaxScroll());
+        if (!wheelRaf) {
+          lastTick = performance.now();
+          wheelRaf = requestAnimationFrame(stepScroll);
+        }
+      }, { passive: false });
+
+      window.addEventListener('scroll', () => {
+        if (!wheelRaf) {
+          currentY = window.scrollY || 0;
+          targetY = currentY;
+          updateScrollMotion(currentY, window.innerHeight || 810);
+        }
+      }, { passive: true });
+
+      const onViewportChange = () => {
+        currentY = window.scrollY || 0;
+        targetY = currentY;
+        sizeWaveCanvas();
+        if (typeof activeSwell !== 'undefined' && activeSwell) {
+          renderWaveLayer(performance.now());
+        }
+        revealVisibleBeats(window.innerHeight || 810);
+        updateScrollMotion(currentY, window.innerHeight || 810);
+      };
+
+      window.addEventListener('resize', onViewportChange);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', onViewportChange);
+      }
+      window.addEventListener('load', onViewportChange);
+      document.addEventListener('DOMContentLoaded', onViewportChange);
+      document.addEventListener('focusin', () => {
+        updateScrollMotion(window.scrollY || 0, window.innerHeight || 810);
+      });
+
+      document.querySelectorAll('a[href^="#"]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+          const href = link.getAttribute('href') || '';
+          const id = href.slice(1);
+          if (!id) return;
+          const targetEl = document.getElementById(id);
+          if (targetEl) {
+            e.preventDefault();
+            const sy = window.scrollY || 0;
+            const destTop = id === 'instrument' ? 0 : Math.max(0, targetEl.getBoundingClientRect().top + sy);
+            animateScrollTo(destTop);
+          }
+        });
+      });
+
+      // =====================================================================
+      // 3. WEB AUDIO 3.0S ENGINE + BACKGROUND WATER/ACOUSTIC WAVE RIPPLE LAYER
+      // =====================================================================
+      let activeTape = 'rain';
+      let isPlaying = false;
+      let pointerSpray = 0.52;
+      let pointerShimmer = 5;
+      let audioCtx = null;
+      let masterGain = null;
+      let analyserNode = null;
+      let freqData = null;
+      let grainTimer = null;
+      let waveRaf = null;
+      let activeSwell = null;
+      let offCanvas = null;
+      let offCtx = null;
+      let offImageData = null;
+      const buffers = {};
+      const SWELL_DURATION_MS = 2150;
+
+      function sizeWaveCanvas() {
+        if (!waveCanvas) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(1, window.innerWidth || 1440);
+        const h = Math.max(1, window.innerHeight || 810);
+        if (waveCanvas.width !== Math.round(w * dpr) || waveCanvas.height !== Math.round(h * dpr)) {
+          waveCanvas.width = Math.round(w * dpr);
+          waveCanvas.height = Math.round(h * dpr);
+        }
+        const ow = Math.max(64, Math.round(w * 0.35));
+        const oh = Math.max(64, Math.round(h * 0.35));
+        if (!offCanvas) {
+          offCanvas = document.createElement('canvas');
+          offCtx = offCanvas.getContext('2d');
+        }
+        if (offCanvas.width !== ow || offCanvas.height !== oh) {
+          offCanvas.width = ow;
+          offCanvas.height = oh;
+          offImageData = offCtx.createImageData(ow, oh);
+        }
+      }
+
+      function getWaveOrigin(tapeOverride) {
+        const vw = window.innerWidth || 1440;
+        const vh = window.innerHeight || 810;
+        const targetTape = tapeOverride || activeTape;
+        const activeCardPhoto = document.querySelector(`.capture-card[data-tape="${targetTape}"] .capture-photo`);
+        if (activeCardPhoto) {
+          const r = activeCardPhoto.getBoundingClientRect();
+          if (r.bottom > 40 && r.top < vh - 40) {
+            return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.52, rx: r.width * 0.36 };
+          }
+        }
+        const heroPlate = document.querySelector('#heroStrip .plate:first-child');
+        if (heroPlate) {
+          const r = heroPlate.getBoundingClientRect();
+          if (r.bottom > 20 && r.top < vh - 20) {
+            return { x: r.left + r.width * 0.44, y: r.top + r.height * 0.48, rx: r.width * 0.2 };
+          }
+        }
+        return { x: vw * 0.5, y: vh * 0.56, rx: 140 };
+      }
+
+      function triggerWaterSwell(kind) {
+        activeSwell = {
+          startedAt: performance.now(),
+          duration: SWELL_DURATION_MS,
+          kind: kind || activeTape,
+        };
+        if (waveCanvas) waveCanvas.classList.add('is-live');
+      }
+
+      function getAnalyserEnergy() {
+        if (!analyserNode || !freqData) return 0.42;
+        try {
+          analyserNode.getByteFrequencyData(freqData);
+          let sum = 0;
+          for (let i = 0; i < freqData.length; i++) sum += freqData[i];
+          return clamp((sum / (freqData.length * 255)) * 2.0, 0.32, 1.0);
+        } catch {
+          return 0.42;
+        }
+      }
+
+      function renderWaveLayer(now) {
+        if (!waveCanvas) return;
+        sizeWaveCanvas();
+        const ctx = waveCanvas.getContext('2d');
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = waveCanvas.width / dpr;
+        const h = waveCanvas.height / dpr;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        if (!activeSwell) {
+          waveCanvas.classList.remove('is-live');
+          return;
+        }
+
+        const elapsed = Math.max(0, now - activeSwell.startedAt);
+        const tau = clamp(elapsed / activeSwell.duration, 0, 1);
+        if (tau >= 1) {
+          activeSwell = null;
+          waveCanvas.classList.remove('is-live');
+          return;
+        }
+
+        const origin = getWaveOrigin(activeSwell.kind);
+        const energy = getAnalyserEnergy();
+
+        // One-shot damped liquid water-swell heightfield (2.5-3 distinct soft undulations, then calm #FFFFFF)
+        const env = Math.sin(Math.PI * Math.pow(tau, 0.52)) * Math.pow(1 - tau * 0.99, 0.85) * (0.94 + energy * 0.12);
+        if (env <= 0.008) return;
+
+        const frontR = Math.max(origin.rx * 0.98, 235) + 275 * (1 - Math.pow(1 - tau, 1.48));
+        const lambda = 90;
+        const sigma = 98;
+        const invTwoSigma2 = 1 / (2 * sigma * sigma);
+        const maxBand = sigma * 2.15;
+        const twoPiOverLambda = (Math.PI * 2) / lambda;
+        const phaseShift = tau * Math.PI * 2 * 2.4;
+
+        const ow = offCanvas.width;
+        const oh = offCanvas.height;
+        const sx = ow / w;
+        const sy = oh / h;
+
+        const data = offImageData.data;
+        new Uint32Array(data.buffer).fill(0);
+
+        const boundR = frontR + maxBand;
+        const x0 = Math.max(0, Math.floor((origin.x - boundR) * sx));
+        const x1 = Math.min(ow - 1, Math.ceil((origin.x + boundR) * sx));
+        const y0 = Math.max(0, Math.floor((origin.y - boundR) * sy));
+        const y1 = Math.min(oh - 1, Math.ceil((origin.y + boundR) * sy));
+
+        const kind = activeSwell.kind;
+        const shR = kind === 'moss' ? 84 : kind === 'wind' ? 74 : 68;
+        const shG = kind === 'moss' ? 106 : kind === 'wind' ? 102 : 104;
+        const shB = kind === 'moss' ? 92 : kind === 'wind' ? 122 : 106;
+
+        const caR = kind === 'moss' ? 214 : 46;
+        const caG = kind === 'moss' ? 92 : 146;
+        const caB = kind === 'moss' ? 54 : 128;
+
+        const modCos2 = Math.cos(tau * 4.2) * 0.058;
+        const modSin2 = Math.sin(tau * 3.1) * 0.044;
+        const invSx = 1 / sx;
+        const invSy = 1 / sy;
+        const lightX = 0.28;
+        const lightY = 0.72;
+
+        for (let py = y0; py <= y1; py++) {
+          const dy = py * invSy - origin.y;
+          const dy2 = dy * dy;
+          const rowBase = py * ow;
+
+          for (let px = x0; px <= x1; px++) {
+            const dx = px * invSx - origin.x;
+            const r2 = dx * dx + dy2;
+            if (r2 < 9) continue;
+
+            const r = Math.sqrt(r2);
+            const invR = 1 / r;
+            const ux = dx * invR;
+            const uy = dy * invR;
+
+            const c2 = ux * ux - uy * uy;
+            const s2 = 2 * ux * uy;
+            const c3 = 4 * ux * ux * ux - 3 * ux;
+            const rWarped = r * (1 + modCos2 * c2 + modSin2 * s2 + 0.028 * c3);
+            const d = rWarped - frontR;
+            if (d < -maxBand || d > maxBand) continue;
+
+            const gauss = Math.exp(-d * d * invTwoSigma2);
+            const phase = d * twoPiOverLambda - phaseShift;
+            const sinP = Math.sin(phase);
+            const cosP = Math.cos(phase);
+
+            // Sculptural 3D liquid relief: 2-3 clear undulating wave troughs + bright white crests
+            const dirDot = ux * lightX + uy * lightY;
+            const trough = Math.pow(Math.max(0, -cosP), 1.65) * gauss * env;
+            const slopeShadow = Math.pow(Math.max(0, -sinP * (0.4 + 0.6 * (-dirDot))), 1.25) * gauss * env;
+            const crestCaustic = Math.pow(Math.max(0, cosP), 3.6) * Math.max(0, 0.6 - dirDot * 0.4) * gauss * env;
+
+            const shadeStrength = clamp(trough * 0.90 + slopeShadow * 0.48, 0, 1);
+            if (shadeStrength > 0.02) {
+              const alpha = Math.round(clamp(shadeStrength * 0.34, 0, 0.36) * 255);
+              if (alpha > 2) {
+                const idx = (rowBase + px) * 4;
+                data[idx] = shR;
+                data[idx + 1] = shG;
+                data[idx + 2] = shB;
+                data[idx + 3] = alpha;
+              }
+            } else if (crestCaustic > 0.03) {
+              const causticA = Math.round(clamp(crestCaustic * 0.14, 0, 0.15) * 255);
+              if (causticA > 2) {
+                const idx = (rowBase + px) * 4;
+                data[idx] = caR;
+                data[idx + 1] = caG;
+                data[idx + 2] = caB;
+                data[idx + 3] = causticA;
+              }
+            }
+          }
+        }
+
+        offCtx.putImageData(offImageData, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(offCanvas, 0, 0, w, h);
+        ctx.restore();
+      }
+
+      function stepWaveLayer(now) {
+        if (!activeSwell) {
+          waveRaf = null;
+          return;
+        }
+        renderWaveLayer(now);
+        if (activeSwell && !reducedMotion) {
+          waveRaf = requestAnimationFrame(stepWaveLayer);
+        } else {
+          waveRaf = null;
+        }
+      }
+
+      window.__ceilingRenderSwellAt = (elapsedMs, kindOverride) => {
+        if (waveRaf) {
+          cancelAnimationFrame(waveRaf);
+          waveRaf = null;
+        }
+        const now = performance.now();
+        if (elapsedMs >= SWELL_DURATION_MS) {
+          activeSwell = null;
+          renderWaveLayer(now);
+          return;
+        }
+        activeSwell = {
+          startedAt: now - Math.max(0, elapsedMs),
+          duration: SWELL_DURATION_MS,
+          kind: kindOverride || activeTape,
+        };
+        if (waveCanvas) waveCanvas.classList.add('is-live');
+        renderWaveLayer(now);
+      };
+
+      function buildTapeBuffer(context, kind) {
+        const sr = context.sampleRate;
+        const len = Math.floor(sr * 3.0);
+        const buf = context.createBuffer(2, len, sr);
+        const L = buf.getChannelData(0);
+        const R = buf.getChannelData(1);
+
+        let lpL = 0, lpR = 0;
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const whiteL = Math.random() * 2 - 1;
+          const whiteR = Math.random() * 2 - 1;
+
+          if (kind === 'rain') {
+            lpL = lpL * 0.92 + whiteL * 0.08;
+            lpR = lpR * 0.92 + whiteR * 0.08;
+            const droplet = (i % 7400 < 95) ? Math.sin(t * 2100) * Math.exp(-(i % 7400) / 38) * 0.25 : 0;
+            const tone = Math.sin(2 * Math.PI * 196 * t) * 0.14 + Math.sin(2 * Math.PI * 293.66 * t) * 0.09;
+            L[i] = lpL * 0.55 + droplet + tone;
+            R[i] = lpR * 0.55 + droplet * 0.7 + tone * 0.92;
+          } else if (kind === 'wind') {
+            lpL = lpL * 0.97 + whiteL * 0.03;
+            lpR = lpR * 0.97 + whiteR * 0.03;
+            const swell = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.35 * t);
+            const harmonic = Math.sin(2 * Math.PI * 146.83 * t) * 0.18 + Math.sin(2 * Math.PI * 220 * t) * 0.12;
+            L[i] = lpL * 0.75 * swell + harmonic;
+            R[i] = lpR * 0.75 * (1 - swell * 0.3) + harmonic * 0.9;
+          } else {
+            lpL = lpL * 0.95 + whiteL * 0.05;
+            lpR = lpR * 0.95 + whiteR * 0.05;
+            const chord =
+              Math.sin(2 * Math.PI * 261.63 * t) * 0.16 +
+              Math.sin(2 * Math.PI * 329.63 * t) * 0.13 +
+              Math.sin(2 * Math.PI * 392.00 * t) * 0.11 +
+              Math.sin(2 * Math.PI * 493.88 * t) * 0.08;
+            L[i] = chord + lpL * 0.12;
+            R[i] = chord * 0.96 + lpR * 0.12;
+          }
+        }
+        return buf;
+      }
+
+      function scheduleGrain() {
+        if (!isPlaying || !audioCtx || !buffers[activeTape]) return;
+        const buf = buffers[activeTape];
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+
+        const transpose = Math.random() < 0.38 ? pointerShimmer : 0;
+        const detuneCents = (Math.random() - 0.5) * 28 * pointerSpray;
+        src.playbackRate.value = Math.pow(2, transpose / 12) * Math.pow(2, detuneCents / 1200);
+
+        const env = audioCtx.createGain();
+        const dur = 0.09 + pointerSpray * 0.12;
+        const now = audioCtx.currentTime;
+        const offset = Math.random() * Math.max(0.2, buf.duration - dur - 0.05);
+
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.linearRampToValueAtTime(0.24, now + dur * 0.45);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(env);
+        env.connect(masterGain);
+        src.start(now, offset, dur);
+      }
+
+      function syncCardsUI() {
+        heroAuditionBtn.setAttribute('aria-pressed', String(isPlaying));
+        if (heroAuditionLabel) {
+          heroAuditionLabel.textContent = isPlaying ? 'Streaming 3.0s field cloud' : 'Audition field captures';
+        }
+        if (waveCanvas) {
+          waveCanvas.classList.toggle('is-live', Boolean(activeSwell));
+        }
+        cards.forEach((card) => {
+          const isThisPlaying = isPlaying && card.dataset.tape === activeTape;
+          card.setAttribute('aria-pressed', String(isThisPlaying));
+          const labelEl = card.querySelector('.status-label');
+          if (labelEl) labelEl.textContent = isThisPlaying ? '00:03.0 · Playing' : '00:03.0 · Audition';
+        });
+      }
+
+      function startTape(tape) {
+        activeTape = tape || activeTape;
+        isPlaying = true;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            if (!audioCtx) {
+              audioCtx = new AudioCtx();
+              masterGain = audioCtx.createGain();
+              masterGain.gain.value = 0.72;
+              analyserNode = audioCtx.createAnalyser();
+              analyserNode.fftSize = 256;
+              freqData = new Uint8Array(analyserNode.frequencyBinCount);
+              masterGain.connect(analyserNode);
+              analyserNode.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (!buffers[activeTape]) buffers[activeTape] = buildTapeBuffer(audioCtx, activeTape);
+          }
+        } catch {}
+
+        if (grainTimer) clearInterval(grainTimer);
+        scheduleGrain();
+        grainTimer = setInterval(scheduleGrain, 60);
+        if (!reducedMotion) {
+          triggerWaterSwell(activeTape);
+        } else {
+          activeSwell = null;
+        }
+        syncCardsUI();
+        renderWaveLayer(performance.now());
+        if (!waveRaf && activeSwell && !reducedMotion) {
+          waveRaf = requestAnimationFrame(stepWaveLayer);
+        }
+      }
+
+      function stopAudio() {
+        isPlaying = false;
+        activeSwell = null;
+        if (waveRaf) {
+          cancelAnimationFrame(waveRaf);
+          waveRaf = null;
+        }
+        if (grainTimer) {
+          clearInterval(grainTimer);
+          grainTimer = null;
+        }
+        if (scrollFinishTimer) {
+          clearTimeout(scrollFinishTimer);
+          scrollFinishTimer = null;
+        }
+        syncCardsUI();
+        renderWaveLayer(performance.now());
+      }
+
+      heroAuditionBtn.addEventListener('click', () => {
+        if (isPlaying) {
+          stopAudio();
+        } else {
+          startTape(activeTape);
+          if (!reducedMotion) {
+            scrollFinishTimer = setTimeout(() => {
+              const sy = window.scrollY || 0;
+              const dest = fieldBeat ? Math.max(0, fieldBeat.getBoundingClientRect().top + sy) : (hero?.offsetHeight || 810);
+              animateScrollTo(dest);
+            }, 640);
+          }
+        }
+      });
+
+      cards.forEach((card) => {
+        card.addEventListener('click', () => {
+          const tape = card.dataset.tape || 'rain';
+          if (isPlaying && activeTape === tape) {
+            stopAudio();
+          } else {
+            startTape(tape);
+          }
+        });
+
+        card.addEventListener('pointermove', (e) => {
+          if (!isPlaying || card.dataset.tape !== activeTape) return;
+          const r = card.getBoundingClientRect();
+          const nx = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
+          const ny = clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+          pointerSpray = 0.2 + nx * 0.8;
+          pointerShimmer = Math.round((1 - ny) * 12) - 5;
+        });
+      });
+
+      reserveBtn.addEventListener('click', () => {
+        const reserved = reserveBtn.getAttribute('aria-pressed') === 'true';
+        reserveBtn.setAttribute('aria-pressed', String(!reserved));
+        reserveLabel.textContent = !reserved ? 'Slot #014 reserved ($340)' : 'Reserve for $340';
+      });
+
+      onViewportChange();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1914 @@
+{
+  "version": "4.8-rl",
+  "description": "Empirical 10D visual manifold anchor calibrated on real Human-Pro web/editorial/product/app/motion designs vs 1st- through 4th-Order AI Slop + Sterile-Minimalism Boredom Slop, with Automatic Prompt-Conditioned Adaptive Rubrics (--auto-rubric), Platform UI/UX Framework Contracts (iOS Liquid Glass, Material 3, Desktop Pro Tool, Instrument Console, Web Editorial), Creative Freedom & Aesthetic Family Divergence, Visceral First-Glance + UX Model-in-the-Loop Evaluation, Context-Aware Evaluation Profiles, Inline Human Branching Checkpoints, Persistent Local Taste Profiles, Opt-In Sanitized Upstream Contribution, Layout Topology Diversity, Transparent Cutout Layering, Category-Aware Manifolds, Multi-Critic Ensemble Jury auto-trust weighting, Universal Format support, 10D cooldown, and continual playbook defaults.",
+  "supportedFormats": [
+    "html",
+    "react-jsx-tsx",
+    "website-full-page",
+    "live-url",
+    "motion-interactive",
+    "raster-image"
+  ],
+  "evaluationProfiles": {
+    "editorial-showcase": {
+      "label": "Editorial, Landing, Brand & Poster Showcase",
+      "description": "Maximizes visual authorship, chromatic richness, spatial topology diversity, and cutout depth for marketing/editorial/poster surfaces.",
+      "craftWeights": { "pixel": 0.65, "dom": 0.35, "motion": 0.20 },
+      "rewardWeights": { "craft": 0.35, "tail": 0.25, "critic": 0.40 },
+      "requireTopologyDivergence": true,
+      "allowSameTopologyDivergence": false,
+      "divergenceAxes": ["channel", "topology", "quadrant"],
+      "pixelGuardrailOnly": false,
+      "preferCalmAchromatic": false,
+      "antiSkeuomorphismGuard": false,
+      "recommendedAnchors": ["apple", "stripe", "pudding", "worksinprogress", "itsnicethat", "gestalt-stream"]
+    },
+    "product-ui": {
+      "label": "Functional Product UI, Dashboard, Telemetry & Console",
+      "description": "Prioritizes information hierarchy, scannability, WCAG contrast, responsive density, tabular data alignment, and visual restraint over poster-style pixel entropy.",
+      "craftWeights": { "pixel": 0.25, "dom": 0.75, "motion": 0.20 },
+      "rewardWeights": { "craft": 0.45, "tail": 0.15, "critic": 0.40 },
+      "requireTopologyDivergence": false,
+      "allowSameTopologyDivergence": true,
+      "divergenceAxes": ["uiArchitecture", "density", "themeTone"],
+      "pixelGuardrailOnly": true,
+      "preferCalmAchromatic": true,
+      "antiSkeuomorphismGuard": true,
+      "recommendedAnchors": ["linear", "vercel", "stripe"]
+    },
+    "system-polish": {
+      "label": "Existing Design System Alignment & Craft Polish",
+      "description": "Preserves an existing product family identity while maximizing DOM/accessibility craft, mobile ergonomics, and cross-app visual consistency.",
+      "craftWeights": { "pixel": 0.20, "dom": 0.80, "motion": 0.20 },
+      "rewardWeights": { "craft": 0.55, "tail": 0.05, "critic": 0.40 },
+      "requireTopologyDivergence": false,
+      "allowSameTopologyDivergence": true,
+      "divergenceAxes": ["refinement"],
+      "pixelGuardrailOnly": true,
+      "preferCalmAchromatic": true,
+      "antiSkeuomorphismGuard": true,
+      "recommendedAnchors": ["linear", "vercel", "stripe"]
+    }
+  },
+  "platformFrameworks": {
+    "ios-liquid-glass": {
+      "label": "iOS 26 Liquid Glass & Apple HIG Native App",
+      "description": "Authentic iPhone/iOS native utility or consumer app combining living or tactile surfaces with translucent floating Liquid Glass chrome, safe-area geometry, and thumb-zone ergonomics.",
+      "defaultEvalProfile": "product-ui",
+      "recommendedMaxWords": 110,
+      "allowTactileDepth": true,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": true,
+      "familyOrder": [
+        "liquid-glass-atmosphere",
+        "tactile-object-delight",
+        "vivid-chromatic-statement",
+        "authentic-native-workspace",
+        "iconic-editorial-art"
+      ],
+      "uxContract": [
+        "Use floating translucent Liquid Glass pill tab bar / segmented navigation chrome (backdrop-filter blur + saturate or Tailwind backdrop-blur with subtle specular border & soft depth) anchored cleanly above the bottom safe-area inset — avoid flat unstyled 1px HTML wireframe footers.",
+        "Respect top & bottom safe areas, >= 44px touch targets, and thumb-zone reachability for primary controls.",
+        "Open directly into the live functional screen with zero marketing landing-page hero copy or explanatory paragraphs.",
+        "Tactile material depth, translucent layering, and expressive color fields are encouraged whenever they serve delight and glanceability."
+      ]
+    },
+    "android-material-3": {
+      "label": "Android Material 3 Expressive App",
+      "description": "Native Android app using Material 3 tonal surface elevation, expressive pill navigation bar, adaptive dynamic color tokens, and 48dp touch ergonomics.",
+      "defaultEvalProfile": "product-ui",
+      "recommendedMaxWords": 110,
+      "allowTactileDepth": true,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": true,
+      "familyOrder": [
+        "vivid-chromatic-statement",
+        "tactile-object-delight",
+        "authentic-native-workspace",
+        "liquid-glass-atmosphere",
+        "iconic-editorial-art"
+      ],
+      "uxContract": [
+        "Use Material 3 tonal container hierarchy, expressive rounded pill navigation bar or FAB, and >= 48px touch targets.",
+        "Open directly into the live interactive app view with zero marketing landing copy.",
+        "Use cohesive dynamic tonal palettes rather than stark monochrome wireframes."
+      ]
+    },
+    "desktop-pro-tool": {
+      "label": "Desktop Pro Tool, Editor & Interactive Workspace",
+      "description": "Authentic desktop application, SaaS workspace, document editor, IDE, or domain dashboard with direct-entry chrome and contextual in-canvas interaction.",
+      "defaultEvalProfile": "product-ui",
+      "recommendedMaxWords": null,
+      "allowTactileDepth": false,
+      "allowChromaticField": false,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": true,
+      "familyOrder": [
+        "authentic-native-workspace",
+        "tactile-object-delight",
+        "immersive-instrument-hud",
+        "vivid-chromatic-statement",
+        "liquid-glass-atmosphere"
+      ],
+      "uxContract": [
+        "Open directly into the full-viewport workspace shell (slim top toolbar/breadcrumb + collapsible sidebar or focused parameter inspector + dominant live canvas/editor) — NEVER waste the top band with a giant marketing landing headline.",
+        "Embed contextual controls right where the user works (inline selection/action bars for editors, direct canvas probes/handles for interactive workspaces).",
+        "Maintain crisp information hierarchy, scan-ready controls, and zero awkward empty voids.",
+        "Focus-ring hygiene: never let pointer clicks or drags trigger jarring browser focus outlines on custom controls (especially focusable <svg> dials/charts or [role=\"slider\"] containers); scope :focus-visible indicators cleanly to the interactive thumb/control surface without overlapping tick labels or clipping inside overflow: hidden, and never strip outline: none without a clean :focus-visible cue.",
+        "Loading & skeleton discipline: during cold load or F5 reload while API requests are in flight, render a geometry-matched skeleton/shell whose grid columns, card/panel count, and heights mirror the loaded workspace (CLS <= 0.10, height jump <= 18%); mirror surface polarity and radii, never flash a blank screen, bare 'Loading...' text, or premature empty/offline/error state before initial fetches settle, and respect prefers-reduced-motion."
+      ]
+    },
+    "instrument-console": {
+      "label": "Precision Instrument, Audio & Telemetry Console",
+      "description": "Immersive dark or studio-lit precision instrument console (aviation/vehicle HUD, audio synthesizer/DAW rack, hardware control surface, telemetry bench) where multi-gauge spatial hierarchy and tactile/luminous materiality define the experience.",
+      "defaultEvalProfile": "product-ui",
+      "recommendedMaxWords": null,
+      "allowTactileDepth": true,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": true,
+      "forbidMarketingHero": true,
+      "familyOrder": [
+        "immersive-instrument-hud",
+        "tactile-object-delight",
+        "vivid-chromatic-statement",
+        "authentic-native-workspace",
+        "liquid-glass-atmosphere"
+      ],
+      "uxContract": [
+        "Build genuine multi-instrument spatial hierarchy (primary focal display / meter / dial flanked by coherent secondary gauges and tactile control deck) — NEVER collapse an instrument console into a barren single-number text log.",
+        "Use purposeful luminous arcs, physical depth, micro-ticks, and specular accents that encode real telemetry, audio, or hardware status.",
+        "Keep every instrument legible at a glance with tabular numerals, semantic warning states, and zero decorative fake-SaaS card templates.",
+        "Focus-ring hygiene: suppress bounding-box browser outlines on focusable <svg> dials/gauges/sliders during pointer drag/click (outline: none on the <svg>) and render a clean keyboard-only :focus-visible indicator on the interactive thumb/handle so it never cuts across 0%/100% tick labels or clips inside overflow: hidden.",
+        "Loading & skeleton discipline: during reload while telemetry/device fetches are in flight, preserve exact instrument geometry (circular dial placeholder for rotary dials, exact rail/panel count and heights, CLS <= 0.10), mirror surface polarity and radii, never flash blank screens or premature 'Offline'/'0 configured' copy before initial data settles, and respect prefers-reduced-motion."
+      ]
+    },
+    "web-editorial-launch": {
+      "label": "Flagship Web Product Launch & Editorial Experience",
+      "description": "High-craft web landing page, storefront, portfolio, or digital monograph that fuses a clear subject thesis with iconic above-the-fold visual art direction.",
+      "defaultEvalProfile": "editorial-showcase",
+      "recommendedMaxWords": null,
+      "allowTactileDepth": false,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": false,
+      "familyOrder": [
+        "iconic-editorial-art",
+        "vivid-chromatic-statement",
+        "tactile-object-delight",
+        "liquid-glass-atmosphere",
+        "authentic-native-workspace"
+      ],
+      "uxContract": [
+        "Fuse the core product value or story into ONE iconic above-the-fold centerpiece (bespoke art/photo, foreground alpha cutout interleave, kinetic typography, or live interactive proof) — avoid generic stock-photo + plain rectangle button templates.",
+        "Maintain clear editorial pacing, restrained navigation, high typographic tension, and seamless mobile 390px reflow.",
+        "Focus-ring hygiene: keep interactive controls free of pointer-click focus outlines and ensure keyboard :focus-visible rings stay legible, unclipped by overflow: hidden, and never stripped via blanket outline: none.",
+        "Loading & skeleton discipline: when sections load asynchronously, render geometry-matched placeholders preserving column/card count and heights (CLS <= 0.10), match surface polarity and radii, avoid blank or premature empty/error flashes, and guard shimmer animations with prefers-reduced-motion."
+      ]
+    },
+    "presentation-deck": {
+      "label": "16:9 Presentation Deck",
+      "description": "Slide-by-slide 16:9 narrative presentation deck calibrated on Deck.Gallery.",
+      "defaultEvalProfile": "editorial-showcase",
+      "recommendedMaxWords": null,
+      "allowTactileDepth": false,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": false,
+      "familyOrder": [
+        "iconic-editorial-art",
+        "vivid-chromatic-statement",
+        "authentic-native-workspace",
+        "tactile-object-delight"
+      ],
+      "uxContract": [
+        "Keep exact 16:9 slide framing, <= 45 words/slide, 1 visual gesture per slide, and varied pacing across slides."
+      ]
+    },
+    "brand-guidelines": {
+      "label": "Brand Identity & Design System Manual",
+      "description": "Authoritative brand guidelines specimen calibrated on BrandGuidelines.net & BrandingStyleGuides.",
+      "defaultEvalProfile": "editorial-showcase",
+      "recommendedMaxWords": null,
+      "allowTactileDepth": false,
+      "allowChromaticField": true,
+      "allowRichInstrumentation": false,
+      "forbidMarketingHero": false,
+      "familyOrder": [
+        "iconic-editorial-art",
+        "vivid-chromatic-statement",
+        "authentic-native-workspace",
+        "tactile-object-delight"
+      ],
+      "uxContract": [
+        "Present monumental wordmark/symbol plates, explicit clear-space geometry, color/type specimens, and authentic application proofs without SaaS card clutter."
+      ]
+    }
+  },
+  "domainArchetypes": [
+    {
+      "id": "presentation-narrative",
+      "priority": 100,
+      "pattern": "(?:\\bpitch\\s*deck\\b|\\bslide\\s*deck\\b|\\bpresentation\\b|\\bkeynote\\b|\\bdeck\\b|\\bslides\\b|presentaci[oó]n|diapositivas|pr[eé]sentation|pr[aä]sentation|apresenta[çc][aã]o|презентац|프레젠테이션|발표\\s*자료|피치\\s*덱|슬라이드|プレゼン|スライド|演示文稿|幻灯片)",
+      "defaultPlatform": "presentation-deck",
+      "defaultEvalProfile": "editorial-showcase",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Narrative Rhythm, Slide Restraint & Visual Memorability",
+      "domainAxisDesc": "Does each 16:9 slide commit to one decisive visual gesture, generous negative space, crisp hierarchy, and varied pacing across the deck?"
+    },
+    {
+      "id": "brand-identity-system",
+      "priority": 98,
+      "pattern": "(?:\\bbrand\\s*(?:guideline|guidelines|manual|book|system|identity|standards)\\b|\\bstyle\\s*guide\\b|\\bidentity\\s*manual\\b|\\bdesign\\s*system\\s*(?:manual|guide|docs)\\b|manual\\s*de\\s*marca|gu[ií]a\\s*de\\s*estilo|charte\\s*graphique|markenhandbuch|manual\\s*da\\s*marca|фирменн\\S*\\s+стил|брендбук|브랜드\\s*(?:가이드|매뉴얼|아이덴티티)|디자인\\s*시스템\\s*(?:가이드|매뉴얼)|ブランドガイド|ブランドマニュアル|品牌手册|品牌规范)",
+      "defaultPlatform": "brand-guidelines",
+      "defaultEvalProfile": "editorial-showcase",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Brand Authority, Specimen Rigor & System Coherence",
+      "domainAxisDesc": "Does the manual present authoritative mark, typography, and color specimens, explicit grid and clear-space geometry, and credible application proofs without generic SaaS card clutter?"
+    },
+    {
+      "id": "brand-editorial-showcase",
+      "priority": 92,
+      "isEditorialContainer": true,
+      "pattern": "(?:\\blanding\\s*page\\b|\\bmarketing\\s*(?:site|page|website)\\b|\\bproduct\\s*launch\\b|\\bpromotional\\s*(?:site|page|website)\\b|\\beditorial\\s*(?:feature|page|site|monograph)\\b|\\bmonograph\\b|\\bcampaign\\s*site\\b|p[aá]gina\\s*de\\s*(?:aterrizaje|destino)|site\\s*vitrine|лендинг|랜딩\\s*페이지|홍보\\s*(?:페이지|사이트)|소개\\s*페이지|ランディングページ|プロモーションサイト|落地页|宣传页|产品官网)",
+      "defaultPlatform": "web-editorial-launch",
+      "defaultEvalProfile": "editorial-showcase",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Concept Originality, Iconic Visual Hook & Editorial Pacing",
+      "domainAxisDesc": "Does the above-the-fold composition translate the subject's core promise into ONE unmistakable visual hook with strong typographic tension and cohesive art direction rather than a generic template?"
+    },
+    {
+      "id": "instrument-telemetry-console",
+      "priority": 88,
+      "pattern": "(?:\\bcockpit\\b|\\bflight\\s*deck\\b|\\bavionics\\b|\\bmission\\s*control\\b|\\bbridge\\s*console\\b|\\boscilloscope\\b|\\bradar\\s*console\\b|\\btelemetry\\s*console\\b|\\bvehicle\\s*hud\\b|\\brobotics\\s*control|\\bscada\\b|\\binstrument\\s*console\\b|\\bhardware\\s*(?:controller|console|panel)\\b|계기판|조종석|관제\\s*(?:콘솔|센터)|텔레메트리|計器|コックピット|管制|驾驶舱|飞控|航电|示波器|仪器控制台|遥测)",
+      "defaultPlatform": "instrument-console",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": true, "allowChromaticField": true, "allowRichInstrumentation": true },
+      "domainAxisLabel": "Multi-Instrument Spatial Hierarchy & Telemetry Depth",
+      "domainAxisDesc": "Does it achieve cohesive multi-instrument spatial hierarchy with a dominant primary readout or display, coherent secondary gauges, tabular numerals, and purposeful physical or luminous craft?"
+    },
+    {
+      "id": "creative-media-daw",
+      "priority": 86,
+      "pattern": "(?:\\bdaw\\b|\\bsynthesizer\\b|\\bsynth\\b|\\baudio\\s*(?:plugin|rack|studio|mixer|interface)\\b|\\bvst\\b|\\bsequencer\\b|\\bdrum\\s*machine\\b|\\bequalizer\\b|\\bmixer\\b|\\bturntable\\b|\\bwaveform\\b|\\bmusic\\s*production\\b|\\bvideo\\s*editor\\b|\\bcolor\\s*grading\\b|\\bphoto\\s*editor\\b|\\b3d\\s*(?:studio|modeling|viewport)\\b|작곡|신디사이저|오디오\\s*(?:플러그인|믹서|스튜디오)|영상\\s*편집|音楽制作|シンセ|ミキサー|動画編集|音乐制作|合成器|混音|视频剪辑)",
+      "defaultPlatform": "instrument-console",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": true, "allowChromaticField": true, "allowRichInstrumentation": true },
+      "domainAxisLabel": "Creative Instrument Ergonomics & Signal-Path Craft",
+      "domainAxisDesc": "Does the tool feel like a precision creative instrument with responsive controls, legible waveforms, meters, or timelines, coherent signal-path grouping, and authentic physical or studio depth?"
+    },
+    {
+      "id": "simulation-scientific",
+      "priority": 82,
+      "pattern": "(?:\\bsimulator\\b|\\bsimulation\\b|\\bwind\\s*tunnel\\b|\\bcfd\\b|\\bcad\\b|\\bfinite\\s*element\\b|\\bphysics\\s*(?:engine|lab|sim)\\b|\\bscientific\\s*workbench\\b|\\bmolecular\\s*(?:viewer|sim)\\b|\\bcircuit\\s*sim|\\bsensor\\s*(?:calibration|calibrating|telemetry)\\b|\\bcalibrat(?:e|ing|ion)\\s+(?:[a-z0-9-]+\\s+){0,2}(?:sensors?|instruments?|hardware|equipment)\\b|시뮬레이터|시뮬레이션|유체\\s*역학|센서\\s*보정|シミュレータ|シミュレーション|仿真|模拟器)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": true },
+      "domainAxisLabel": "Interactive Simulation Fidelity & Engineering Workbench Polish",
+      "domainAxisDesc": "Does the viewport foreground a physically legible, responsive visual canvas paired with direct parameter inspectors, real-time quantitative readouts, and zero marketing hero clutter?"
+    },
+    {
+      "id": "healthcare-clinical",
+      "priority": 78,
+      "pattern": "(?:\\bhealthcare\\b|\\bpatient\\s*(?:portal|app|dashboard|record)\\b|\\bclinical\\b|\\bmedical\\s*(?:portal|dashboard|record|app)\\b|\\bhospital\\b|\\btelemedicine\\b|\\bclinic\\b|\\bpharmacy\\b|\\behr\\b|\\bemr\\b|\\bdiagnostics?\\b|\\bmedication(?:s)?\\b|salud|m[eé]dic[oa]s?|medicamentos?|paciente|sant[eé]|m[eé]dicaments?|gesundheit|medikament|patienten?|sa[uú]de|медиц|пациент|лекарств|병원|환자\\s*(?:포털|관리|예약)|진료|의료|건강\\s*기록|처방|医療|病院|診療|患者|医疗|医院|病历)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": false, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Clinical Clarity, Accessibility & Calm Reassurance",
+      "domainAxisDesc": "Does the interface prioritize effortless scannability, high-contrast WCAG accessibility, calm reassurance, and unambiguous care actions over decorative visuals?"
+    },
+    {
+      "id": "fintech-finance",
+      "priority": 76,
+      "pattern": "(?:\\bfintech\\b|\\bbanking\\b|\\bbudget(?:ing)?\\b|\\bpersonal\\s*finance\\b|\\bwealth\\s*management\\b|\\bwallet\\s*app\\b|\\bledger\\b|\\binvoic(?:e|ing)\\b|\\baccounting\\b|\\bexpense\\s*tracker\\b|\\btrading\\s*(?:app|terminal|desk|platform)\\b|\\bpayments?\\b|\\bbilling\\b|\\bbanca\\b|finanzas|presupuesto|transferencias?|\\bbanque\\b|or[çc]amento|finan[çc]as|банк|финанс|бюджет|핀테크|가계부|금융|송금|뱅킹|자산\\s*관리|결제\\s*(?:앱|화면|대시보드)|フィンテック|家計簿|資産管理|銀行|決済|金融|理财|财务|账单|支付)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": false, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Financial Trust, Number Legibility & Action Clarity",
+      "domainAxisDesc": "Does the interface inspire immediate trust with tabular numeric alignment, unmistakable primary balances and actions, crisp semantic gain/loss/status hierarchy, and zero decorative clutter?"
+    },
+    {
+      "id": "maps-transit-spatial",
+      "priority": 74,
+      "pattern": "(?:\\btransit\\s*(?:map|app|tracker)\\b|\\bsubway\\b|\\bbus\\s*tracker\\b|\\broute\\s*planner\\b|\\bdelivery\\s*tracker\\b|\\bride[- ]?hail|\\bnavigation\\s*app\\b|\\bmap[- ]?based\\b|\\bgeospatial\\b|\\bfleet\\s*(?:map|tracker)\\b|\\bwayfinding\\b|tr[aá]nsito|itin[eé]raire|nahverkehr|fahrplan|tr[aâ]nsito|маршрут|길찾기|대중교통|지하철|배달\\s*추적|지도\\s*앱|乗換|経路案内|地図アプリ|配送追跡|地图应用|导航|地铁|公交|配送追踪)",
+      "defaultPlatform": "ios-liquid-glass",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Spatial Legibility, Route Hierarchy & Live Wayfinding",
+      "domainAxisDesc": "Does the spatial canvas stay dominant and instantly readable with clear route/marker contrast, unobtrusive floating controls, and accurate ETA/status scannability?"
+    },
+    {
+      "id": "document-knowledge-editor",
+      "priority": 72,
+      "pattern": "(?:\\bdocument\\s*editor\\b|\\bdoc\\s*editor\\b|\\btext\\s*editor\\b|\\bwriting\\s*app\\b|\\bnotes?\\s*app\\b|\\bknowledge\\s*base\\b|\\bwiki\\b|\\bmarkdown\\s*editor\\b|\\bcontract\\s*(?:editor|and\\s*signing|signing)\\b|\\be-?signature\\b|\\bword\\s*processor\\b|\\bcollaborative\\s*(?:editor|notes|docs)\\b|editor\\s*de\\s*documentos|notizen|документ|문서\\s*편집|노트\\s*앱|계약서\\s*(?:편집|서명)|전자서명|지식\\s*베이스|위키|ドキュメント編集|ノートアプリ|文書作成|文档编辑|知识库|笔记应用)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "recommendedMaxWords": 420,
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": false, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Editorial Reading Ergonomics & Contextual Inline Workflow",
+      "domainAxisDesc": "Does the editor foreground clean, comfortable typography and reading flow with contextual inline tools and actions right where the user writes or reviews, free of brochure clutter?"
+    },
+    {
+      "id": "developer-ide-devtools",
+      "priority": 70,
+      "pattern": "(?:\\bide\\b|\\bcode\\s*editor\\b|\\bdevtools\\b|\\bdeveloper\\s*(?:tool|portal|console)\\b|\\bterminal\\s*emulator\\b|\\bapi\\s*(?:console|explorer|playground)\\b|\\bobservability\\b|\\bci\\/cd\\b|\\bdebugger\\b|\\bgit\\s*client\\b|\\bsql\\s*(?:studio|editor)\\b|\\bdatabase\\s*(?:admin|studio|client)\\b|\\bcloud\\s*console\\b|\\blog\\s*viewer\\b|\\bmonitoring\\s*(?:dashboard|console)\\b|개발자\\s*(?:도구|콘솔)|코드\\s*에디터|터미널|로그\\s*뷰어|모니터링|開発者ツール|コードエディタ|デバッグ|开发者工具|代码编辑器|日志监控)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": false, "allowRichInstrumentation": true },
+      "domainAxisLabel": "Information Density, Tool Ergonomics & Signal Precision",
+      "domainAxisDesc": "Does the workspace feel built for technical users with crisp code, log, or table scannability, restrained syntax and status semantics, fast navigation panes, and zero marketing bloat?"
+    },
+    {
+      "id": "ecommerce-marketplace",
+      "priority": 66,
+      "pattern": "(?:\\be-?commerce\\b|\\bstorefront\\b|\\bonline\\s*store\\b|\\bmarketplace\\b|\\bproduct\\s*(?:page|catalog|catalogue)\\b|\\bshopping\\s*(?:cart|app|site)\\b|\\bcheckout\\b|\\bretail\\s*(?:store|site)\\b|\\bbooking\\s*(?:site|app|flow)\\b|tienda\\s*online|boutique\\s*en\\s*ligne|warenkorb|loja\\s*virtual|интернет-?магазин|쇼핑몰|스토어|장바구니|체크아웃|주문\\s*화면|마켓플레이스|예약\\s*(?:앱|사이트)|通販|ショップ|チェックアウト|カート|电商|商城|结账|购物车)",
+      "defaultPlatform": "web-editorial-launch",
+      "defaultEvalProfile": "editorial-showcase",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Product Desirability, Merchandising Clarity & Conversion Trust",
+      "domainAxisDesc": "Does the product presentation feel desirable and authentic with clear pricing, clean variant/option ergonomics, trustworthy purchase cues, and balanced pacing?"
+    },
+    {
+      "id": "gaming-entertainment",
+      "priority": 64,
+      "pattern": "(?:\\bchess\\b|\\bboard\\s*game\\b|\\bpuzzle\\s*game\\b|\\bvideo\\s*game\\b|\\barcade\\b|\\bscoreboard\\b|\\besports\\b|\\bgame\\s*(?:ui|hud|interface|lobby|client)\\b|\\b(?:browser|mobile|web)\\s*game\\b|\\bstreaming\\s*(?:app|platform)\\b|체스|보드\\s*게임|퍼즐\\s*게임|아케이드|게임\\s*(?:화면|인터페이스)|チェス|パズルゲーム|ゲーム画面|象棋|棋盘游戏|游戏界面)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": true, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Playful Immersion, Clear Game-State Readability & Tactile Feedback",
+      "domainAxisDesc": "Does the experience feel inviting and responsive with immediate state/board clarity, gratifying piece or control affordances, and cohesive art direction?"
+    },
+    {
+      "id": "education-learning",
+      "priority": 62,
+      "pattern": "(?:\\blearning\\s*(?:app|platform|portal)\\b|\\bcourse\\s*(?:platform|workspace|player)\\b|\\blms\\b|\\bflashcards?\\b|\\blanguage\\s*learning\\b|\\bstudy\\s*planner\\b|\\binteractive\\s*tutorial\\b|\\bclassroom\\s*(?:app|portal)\\b|학습\\s*(?:앱|플랫폼)|강의\\s*플랫폼|단어장|언어\\s*학습|学習アプリ|語学学習|オンライン講座|学习应用|课程平台|背单词)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Pedagogical Clarity, Progress Feedback & Encouraging Focus",
+      "domainAxisDesc": "Does the interface keep learners focused with clear lesson progression, readable exercises, calm encouraging feedback, and distraction-free hierarchy?"
+    },
+    {
+      "id": "consumer-mobile-utility",
+      "priority": 60,
+      "pattern": "(?:\\bweather\\s*app\\b|\\balarm\\s*app\\b|\\btimer\\s*app\\b|\\bstopwatch\\b|\\bhabit\\s*tracker\\b|\\bfitness\\s*app\\b|\\bworkout\\s*app\\b|\\bmeditation\\s*app\\b|\\bmindfulness\\s*app\\b|\\bjournal\\s*app\\b|\\bmusic\\s*player\\b|\\bpodcast\\s*app\\b|\\bcalendar\\s*app\\b|\\bcalculator\\s*app\\b|날씨\\s*앱|타이머\\s*앱|알람\\s*앱|습관\\s*트래커|운동\\s*앱|명상\\s*앱|음악\\s*플레이어|天気アプリ|タイマーアプリ|習慣トラッカー|フィットネスアプリ|天气应用|计时器应用|习惯打卡|音乐播放器)",
+      "defaultPlatform": "ios-liquid-glass",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": true, "allowChromaticField": true, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Glanceable Everyday Delight & Native Tactile Polish",
+      "domainAxisDesc": "Does the app deliver immediate emotional warmth or tactile craft with effortless one-thumb ergonomics, unmistakable glanceable state, and zero generic wireframe feel?"
+    },
+    {
+      "id": "data-analytics-saas",
+      "priority": 55,
+      "pattern": "(?:\\bcrm\\b|\\berp\\b|\\bkanban\\b|\\bproject\\s*management\\b|\\banalytics\\s*(?:dashboard|workspace|tool|app)\\b|\\bbusiness\\s*intelligence\\b|\\badmin\\s*(?:panel|dashboard|portal)\\b|\\bsaas\\s*(?:app|dashboard|workspace|platform)\\b|\\boperations\\s*portal\\b|\\btask\\s*tracker\\b|\\bissue\\s*tracker\\b|\\bspreadsheet\\b|\\bdashboard\\b|\\bworkspace\\b|대시보드|관리자\\s*(?:화면|패널)|업무\\s*관리|칸반|애널리틱스|ダッシュボード|管理画面|ワークスペース|仪表板|仪表盘|后台管理|工作台|看板)",
+      "defaultPlatform": "desktop-pro-tool",
+      "defaultEvalProfile": "product-ui",
+      "creativeFreedom": { "allowTactileDepth": false, "allowChromaticField": false, "allowRichInstrumentation": false },
+      "domainAxisLabel": "Workspace Scannability, Visual Restraint & Workflow Efficiency",
+      "domainAxisDesc": "Does the workspace balance high-signal hierarchy, clean tabular and chart legibility, restrained neutral chrome, and effortless primary task flow without decorative visual noise?"
+    }
+  ],
+  "aestheticFamilies": [
+    {
+      "id": "tactile-object-delight",
+      "label": "Tactile Physical Object & Hardware Craft",
+      "signature": "Sculptural recessed dials, soft ceramic or anodized metal depth, precision micro-ticks, crisp tabular or dot-matrix numerals, and tactile industrial-design craft."
+    },
+    {
+      "id": "liquid-glass-atmosphere",
+      "label": "iOS Liquid Glass & Living Atmospheric Canvas",
+      "signature": "Rich living atmospheric backdrop (ambient light, depth field, contextual media) paired with translucent refracting glass floating pills, docks, and layered specular surfaces."
+    },
+    {
+      "id": "immersive-instrument-hud",
+      "label": "Immersive Luminous Instrument & Telemetry Console",
+      "signature": "Deep obsidian or studio-lit precision instrument console with sculpted curved gauges, live data or flow-field center stage, optical reticles, and tactile control banks."
+    },
+    {
+      "id": "vivid-chromatic-statement",
+      "label": "Bold Chromatic Signature Field",
+      "signature": "Unapologetic full-bleed signature brand color field anchored by razor-sharp high-contrast typography and an iconic focal visual mark."
+    },
+    {
+      "id": "iconic-editorial-art",
+      "label": "Museum Editorial & Kinetic Art Direction",
+      "signature": "Bespoke studio photography, editorial illustration, foreground alpha cutouts, or sculptural kinetic typography that turns the subject thesis into a memorable composition."
+    },
+    {
+      "id": "authentic-native-workspace",
+      "label": "Authentic Native Pro Workspace",
+      "signature": "Crisp, calm application chrome matching flagship native software (focused document canvas, precision inspector panels, scan-ready data tables) with zero marketing fluff."
+    }
+  ],
+  "v48RubricDefaults": {
+    "adaptiveRewardWeightsByProfile": {
+      "editorial-showcase": { "craft": 0.30, "tail": 0.15, "critic": 0.55 },
+      "product-ui": { "craft": 0.35, "tail": 0.10, "critic": 0.55 },
+      "system-polish": { "craft": 0.50, "tail": 0.05, "critic": 0.45 }
+    },
+    "criticFormulaV48": { "visceral": 0.30, "uxFramework": 0.25, "domainCraft": 0.15, "rubric": 0.10, "antiSlopOrBoredom": 0.20 },
+    "criticFormulaV48NoDomain": { "visceral": 0.35, "uxFramework": 0.25, "rubric": 0.20, "antiSlopOrBoredom": 0.20 },
+    "criticFormulaAdaptiveFallback": { "rubric": 0.65, "antiSlop": 0.35 },
+    "boredomSlopWeight": 0.85
+  },
+  "tasteProfileDefaults": {
+    "emaAlpha": 0.35,
+    "minChoicesForPrior": 2,
+    "maxPriorBonus": 4.0,
+    "maxChoiceHistory": 60,
+    "maxTraitsPerProfile": 20,
+    "upstreamRepo": "Heoooooon/opengestalt",
+    "contributionDir": "community/taste-presets"
+  },
+  "topologyArchetypes": [
+    "typo-object-interleave",
+    "full-bleed-poster",
+    "multi-device-showcase",
+    "dense-app-workspace",
+    "hardware-instrument",
+    "editorial-split"
+  ],
+  "topologyDefaults": {
+    "maxEditorialSplitsPerEpoch": 1,
+    "minUniqueTopologiesPerEpoch": 3,
+    "tailEscapeTopologyWeight": 0.25
+  },
+  "categoryManifolds": {
+    "editorial-landing": {
+      "label": "Editorial & Monograph Landing",
+      "flatBgRatio": [
+        0.62,
+        0.18
+      ],
+      "edgeDensity": [
+        0.27,
+        0.13
+      ],
+      "highFreqClutter": [
+        0.23,
+        0.12
+      ],
+      "neutralAxis": false
+    },
+    "full-bleed-poster": {
+      "label": "Full-Bleed Photographic / 3D Poster",
+      "flatBgRatio": [
+        0.36,
+        0.22
+      ],
+      "edgeDensity": [
+        0.36,
+        0.15
+      ],
+      "highFreqClutter": [
+        0.3,
+        0.14
+      ],
+      "neutralAxis": false
+    },
+    "app-workspace": {
+      "label": "Dense Interactive Product / App Workspace",
+      "flatBgRatio": [
+        0.56,
+        0.18
+      ],
+      "edgeDensity": [
+        0.38,
+        0.16
+      ],
+      "highFreqClutter": [
+        0.34,
+        0.15
+      ],
+      "neutralAxis": true
+    },
+    "mobile-showcase": {
+      "label": "Multi-Device / Mobile Screen Showcase",
+      "flatBgRatio": [
+        0.54,
+        0.18
+      ],
+      "edgeDensity": [
+        0.33,
+        0.15
+      ],
+      "highFreqClutter": [
+        0.28,
+        0.14
+      ],
+      "neutralAxis": true
+    },
+    "hardware-instrument": {
+      "label": "Tactile Hardware / Instrument Interface",
+      "flatBgRatio": [
+        0.52,
+        0.18
+      ],
+      "edgeDensity": [
+        0.35,
+        0.15
+      ],
+      "highFreqClutter": [
+        0.3,
+        0.14
+      ],
+      "neutralAxis": true
+    },
+    "presentation-deck": {
+      "label": "Presentation Deck / 16:9 Narrative Slide (deck.gallery calibrated)",
+      "flatBgRatio": [
+        0.74,
+        0.16
+      ],
+      "edgeDensity": [
+        0.32,
+        0.14
+      ],
+      "highFreqClutter": [
+        0.31,
+        0.13
+      ],
+      "neutralAxis": true,
+      "maxWordsPerSlide": 45,
+      "aspectRatio": "16:9",
+      "brandAccentAxis": true
+    },
+    "brand-guidelines": {
+      "label": "Brand Guidelines / Visual Identity System (brandguidelines.net + brandingstyleguides.com calibrated)",
+      "flatBgRatio": [
+        0.76,
+        0.12
+      ],
+      "edgeDensity": [
+        0.22,
+        0.09
+      ],
+      "highFreqClutter": [
+        0.2,
+        0.1
+      ],
+      "neutralAxis": true,
+      "brandAccentAxis": true
+    }
+  },
+  "featureNames": [
+    "meanLum",
+    "lumStd",
+    "meanSat",
+    "warmBias",
+    "colorEntropy",
+    "edgeDensity",
+    "axisLineRatio",
+    "flatBgRatio",
+    "hueEntropy",
+    "highFreqClutter"
+  ],
+  "featureScales": [
+    0.22,
+    0.08,
+    0.12,
+    0.06,
+    0.65,
+    0.1,
+    0.15,
+    0.16,
+    0.55,
+    0.1
+  ],
+  "humanPro": {
+    "pairwiseDiversity10D": 4.523,
+    "featureMeans": {
+      "meanLum": 0.474,
+      "lumStd": 0.243,
+      "meanSat": 0.121,
+      "warmBias": 0.03,
+      "colorEntropy": 2.114,
+      "edgeDensity": 0.302,
+      "axisLineRatio": 0.667,
+      "flatBgRatio": 0.606,
+      "hueEntropy": 1.377,
+      "highFreqClutter": 0.272
+    },
+    "targetCraftAvg": 76,
+    "targetTailEscape": 85
+  },
+  "slopAttractors": {
+    "firstOrder": {
+      "label": "1st-Order Purple/Flat SaaS Slop",
+      "flatBgRatio": 0.83,
+      "colorEntropy": 0.9,
+      "lumStd": 0.1,
+      "warmBias": -0.04
+    },
+    "secondOrder": {
+      "label": "2nd-Order Cream+Vermilion/Darkroom Datasheet Slop",
+      "warmBias": 0.04,
+      "hueEntropy": 0.68,
+      "edgeDensity": 0.33,
+      "flatBgRatio": 0.54
+    }
+  },
+  "convergence": {
+    "minBestReward": 85,
+    "maxSlopReading": 15,
+    "minTailEscape": 75,
+    "maxEpochs": 3,
+    "v48MinVisceralScore": 84,
+    "v48MinUxFrameworkScore": 82,
+    "v48MaxBoredomRisk": 22
+  },
+  "domRubricDefaults": {
+    "minContrastBody": 4.5,
+    "minContrastLarge": 3,
+    "minTouchTargetPx": 36,
+    "idealTouchTargetPx": 44,
+    "maxFontFamilies": 3,
+    "minMobileFontPx": 12
+  },
+  "motionRubricDefaults": {
+    "idealChangedAreaMinPct": 0.35,
+    "idealChangedAreaMaxPct": 45,
+    "chaoticStrobeFloorMaxPct": 75,
+    "requireReducedMotionMedia": true
+  },
+  "ensembleJuryDefaults": {
+    "humanJudgeRawTrust": 1.65,
+    "minAiCriticTrust": 0.12,
+    "maxAiCriticTrust": 1.25,
+    "boxMergeIoU": 0.38
+  },
+  "cooldownVectorThreshold10D": 1.35,
+  "anchorSlopBaseline": 12,
+  "playbookDefaults": {
+    "maxActivePerDomain": 5,
+    "minDeltaRewardForLesson": 8,
+    "staleAfterRuns": 10
+  },
+  "referenceSources": {
+    "presentation-deck": [
+      {
+        "name": "Deck.Gallery",
+        "url": "https://www.deck.gallery/",
+        "focus": "Curated 16:9 presentation decks, pitch decks, brand decks, and trend reports (240+ decks, 14,000+ slides). Inspect free decks for slide-by-slide pacing, 70%+ negative space, 1-gesture-per-slide discipline, and dramatic display-to-folio scale contrast.",
+        "extractionTargets": [
+          "slide-role pacing (cover -> thesis -> contrast -> proof -> close)",
+          "negative space ratio (68-88%)",
+          "word ceiling (<= 45 words/slide)",
+          "zero card/badge/pill clutter",
+          "edge-bleeding or color-split typography"
+        ]
+      },
+      {
+        "name": "BrandGuidelines.net",
+        "url": "https://www.brandguidelines.net/",
+        "focus": "Handpicked official brand systems (Vercel Geist, Mozilla, Figma, Mistral, ElevenLabs, Spotify, GOV.UK) with high-res specimens and editorial design takeaways.",
+        "extractionTargets": [
+          "signature color commitment (1 vivid accent or stark mono)",
+          "typeface specimen restraint",
+          "clear-space and grid cadence"
+        ]
+      }
+    ],
+    "brand-guidelines": [
+      {
+        "name": "BrandGuidelines.net",
+        "url": "https://www.brandguidelines.net/",
+        "focus": "Open editorial archive of contemporary official brand portals and specimens. Inspect both the editorial takeaways and linked official brand sites.",
+        "extractionTargets": [
+          "monumental symbol/wordmark presence",
+          "protective clear-space diagrams",
+          "application mockups without UI card chrome",
+          "tight 2-3 color system"
+        ]
+      },
+      {
+        "name": "Branding Style Guides",
+        "url": "https://brandingstyleguides.com/",
+        "focus": "3,000+ historical and modern brand standards manuals across transit, sports, industrial, cultural, and consumer sectors. Breaks 2025 SaaS visual monoculture.",
+        "extractionTargets": [
+          "Swiss manual numbering & indexing",
+          "geometric graphic devices & arrows",
+          "non-SaaS industrial/print color palettes",
+          "strict baseline grid architecture"
+        ]
+      },
+      {
+        "name": "Deck.Gallery (Brand Guidelines)",
+        "url": "https://www.deck.gallery/",
+        "focus": "Slide-based brand guideline decks (Markforged, Formula 1, AlHilal, Bolt) demonstrating multi-page visual rhythm and logo-on-background rules.",
+        "extractionTargets": [
+          "logo contrast plates (white/black/brand-field)",
+          "asymmetric intro spreads with 65%+ whitespace",
+          "minimal corner folios"
+        ]
+      },
+      {
+        "name": "IBM Graphic Design Guide 1969-1987",
+        "url": "https://x.com/Ekaeoq/status/2129163458461745320",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Paul Rand-era IBM house style specimen (Eight-Striped Logo positive plate, June 1987 loose-leaf standards sheet). Layout: strict modular baseline grid with numbered margin ticks, one monumental specimen per sheet, 70%+ negative space.",
+        "notes": "Type: a single neutral grotesque for all instruction copy, hierarchy by position and weight rather than size, discrete copy blocks. Color: disciplined black on warm off-white with IBM blue quarantined to the repeating IBMIBMIBM border tape. Motion: none (print); the 8-bar stripe rhythm supplies tempo and cadence in its place. Primary source: Éditions Empire facsimile 'IBM Graphic Design Guide from 1969 to 1987' (Paris, 2018; Paul Rand; foreword Steven Heller; design Syndicat; 292 pp + 44-page booklet; ISBN 979-10-95991-07-6), produced with IBM's archive team and the Bibliothèque Kandinsky (Centre Pompidou); sheets mix 1962-1987 editions covering logotypes, fonts, numerals, type specimens, binder imprinting, signage and packaging.",
+        "extractionTargets": [
+          "one monumental specimen per page, zero supporting clutter",
+          "visible construction furniture (numbered baseline grid ticks, hairline rules)",
+          "small grotesque instruction copy in discrete blocks, hierarchy by position not size",
+          "single accent color quarantined to border/edge devices",
+          "utility chrome (punch holes, folio line, discard-notice text) as authentic standards-manual texture"
+        ]
+      },
+      {
+        "name": "NASA Graphics Standards Manual 1976 (Danne & Blackburn) - public-domain full scan",
+        "url": "https://archive.org/details/NASA_Graphics_Standards_Manual",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Complete 60-page NHB 1430.2 (Jan 1976) loose-leaf manual for the 'worm' logotype (NASA's own copy: https://www.nasa.gov/wp-content/uploads/2015/01/nasa_graphics_manual_nhb_1430-2_jan_1976.pdf).",
+        "notes": "Closest public-domain sibling of the IBM guide: punched-binder pages, a bold Helvetica section title in a narrow left column with body copy in 2-3 columns hung from one shared top line, the logotype drawn on a visible construction grid (3 grid units = vertical stroke width), a logotype scale ladder, publication grids shown as red hairline overlays, and flat elevation plates for signage, vehicles, aircraft and the Shuttle. The manual reserves NASA red for white or light-neutral grounds and forbids pairing it with other saturated or dark colors.",
+        "extractionTargets": [
+          "construction-grid specimen plate whose grid unit derives from the mark's stroke width",
+          "bold sans section title in a narrow left column, body copy hung from a shared top line",
+          "one signature red used only on white/light neutral, never beside other saturated hues",
+          "grid diagrams drawn in red hairlines as page content",
+          "flat side-elevation application plates (vehicles, signage, uniforms) instead of 3D mockups"
+        ]
+      },
+      {
+        "name": "Standards Manual (facsimile reissues: NYCTA 1970, NASA 1975, EPA 1977)",
+        "url": "https://standardsmanual.com/",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Imprint by Jesse Reed & Hamish Smyth (Order) publishing full facsimiles of landmark public-sector standards manuals: NYCTA (1970), NASA (1975), EPA (1977) and the American Revolution Bicentennial symbol manual.",
+        "notes": "Covers Massimo Vignelli & Bob Noorda's (Unimark) NYCTA Graphics Standards Manual (1970), Danne & Blackburn's NASA manual (1975) and Chermayeff & Geismar's EPA Graphic Standards System (1977). Product pages and news posts show page spreads of each.",
+        "extractionTargets": [
+          "modular transit-sign system: one sans, fixed sign modules, colored route discs",
+          "manual page architecture: section number + title + hairline rule + specimen",
+          "named program colors assigned by meaning, not decoration",
+          "specification diagrams with dimensions as the visual itself"
+        ]
+      },
+      {
+        "name": "EPA Graphic Standards System 1977 (Chermayeff & Geismar / Steff Geissbühler) - EPA NEPIS scan",
+        "url": "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P101HJQ2.TXT",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "The original 84-page manual, free to read and download (PDF/TIFF) from the EPA's own document library (pub. 171B77001).",
+        "notes": "Each of nine EPA programs gets a color named by association with its subject (Air Blue, Solid Waste Brown, Radiation Red, ...), so color carries information rather than mood. Standards Manual's 2017 reissue adds Geismar's foreword and Documerica photographs.",
+        "extractionTargets": [
+          "semantic color coding: one named ink per program or section",
+          "symbol + logotype lockups shown on a construction grid",
+          "publication cover grid system shared across many document types"
+        ]
+      },
+      {
+        "name": "British Rail Corporate Identity Manual 1965-1985 (Design Research Unit)",
+        "url": "http://www.doublearrow.co.uk/",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Near-complete online reproduction of the four ring-binder volumes (1965 release plus amendments to 1985), with full page scans on Flickr and sample pages on Fonts In Use.",
+        "notes": "Additional scans: https://www.flickr.com/photos/wallacehenning/albums and https://fontsinuse.com/uses/62451/british-rail-identity-and-signs-1965-1990s. The whole system is Gerald Barney's Double Arrow symbol, a logotype, Jock Kinneir & Margaret Calvert's Rail Alphabet (close to Helvetica Medium, which the manual specifies for print), and three inks: Rail Blue, Rail Grey and Rail Red.",
+        "extractionTargets": [
+          "symbol + logotype + one alphabet + 3 named colors as the entire system",
+          "symbol construction and clear-space drawings",
+          "station-sign and livery elevations with one signature color per surface",
+          "dated, numbered loose-leaf amendment sheets"
+        ]
+      },
+      {
+        "name": "Lufthansa Corporate Design 1962-63 (Otl Aicher & Gruppe E5, HfG Ulm)",
+        "url": "https://www.logohistories.com/p/lufthansa-logo-history",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "'Projekt 1400', the benchmark rationally derived airline identity (1963 manual): Helvetica as the single corporate face, a strict modular grid fixing type areas and folds, a blue + yellow palette and Otto Firle's 1918 crane redrawn inside a circle.",
+        "notes": "Aicher's analysis concluded Lufthansa needed a new design, not a different one. Deeper sources: Volker Fischer (ed.), The Wings of the Crane (Edition Axel Menges; excerpt https://www.axelmenges.de/buch/Lufthansa.pdf) and Jens Müller & Karen Weiland, Lufthansa + Graphic Design.",
+        "extractionTargets": [
+          "one typeface + two colors + one symbol",
+          "standardized formats and folds treated as part of the identity",
+          "symbol locked inside a circular field for applications",
+          "evolution over revolution: refine the existing mark instead of replacing it"
+        ]
+      },
+      {
+        "name": "Munich 1972 Olympics design (Otl Aicher, Dept. XI)",
+        "url": "https://peoplesgdarchive.org/item/12410/1972-muenich-olympic-signage",
+        "lineages": [
+          "corporate-modernist-standards-manual",
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "A light-blue ring binder of guidelines governed everything from hostess uniforms to programmes, posters, pictograms and parking tickets.",
+        "notes": "Univers throughout; a deliberately light, apolitical palette (official light blue plus green, silver, orange and yellow) instead of heavy national colors; pictograms built from horizontal, vertical and 45-degree strokes on a strict grid (21 Olympic and 18 non-Olympic sports). Aicher's stated aim: no displays of nationalism and no gigantism. Archive: HfG-Archiv / Museum Ulm; book: Munich '72: The Visual Output of Otl Aicher's Dept. XI (2020).",
+        "extractionTargets": [
+          "pictogram set on a 0/45/90-degree stroke grid",
+          "light, cheerful palette with no black-heavy or red-heavy fields",
+          "one typeface family (Univers) across every surface",
+          "the system manual as the single source of truth for all touchpoints"
+        ]
+      },
+      {
+        "name": "Olivetti Red Books (Sistemi di identificazione, Hans von Klier, 1971-77)",
+        "url": "https://www.museodelmarchioitaliano.it/en/olivetti-2/",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "European counterpart to IBM's guide: ten topical red-bound manuals ('Identification Systems') by Hans von Klier with Clino Trini Castelli and Perry A. King, specifying every brochure, catalogue and label around Walter Ballmer's Olivetti logotype.",
+        "notes": "Won the 1979 Compasso d'Oro; entered Die Neue Sammlung, Munich, in 1986. Context: the bilingual Identità Olivetti: Spazi e linguaggi (1933-1983) programme (https://olivettiana.it/wp-content/uploads/2020/01/IdentitaOlivetti-libro-paginasingola-LR.pdf) has talks on von Klier's vision (1969-1984) and Ballmer.",
+        "extractionTargets": [
+          "manual split into topical volumes, one subject per volume",
+          "lowercase geometric logotype with generous clear space",
+          "systemic rigor with a warmer, more humanist editorial voice than IBM"
+        ]
+      },
+      {
+        "name": "The Vignelli Canon (Massimo Vignelli; free PDF from RIT Vignelli Center)",
+        "url": "https://www.rit.edu/vignellicenter/sites/rit.edu.vignellicenter/files/documents/The%20Vignelli%20Canon.pdf",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "The NYCTA/Unimark school's method written down as rules: Grids, Margins, Columns and Modules; Typefaces, The Basic Ones; Flush left, centered, justified; Scale; Color; White Space.",
+        "notes": "Fonts In Use catalogues his 'few basic typefaces' (https://fontsinuse.com/uses/14164/massimo-vignelli-s-a-few-basic-typefaces). Use it as the written rubric for telling a genuinely systematic layout from one that only looks Swiss.",
+        "extractionTargets": [
+          "grid module chosen to fit the content, neither too fine nor too coarse",
+          "a handful of classic typefaces only",
+          "scale contrast within one typeface as the main hierarchy tool",
+          "white space treated as an active compositional element"
+        ]
+      },
+      {
+        "name": "Letterform Archive Online Archive (Paul Rand papers + Ichiyama ID Manual Collection)",
+        "url": "https://oa.letterformarchive.org/",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Primary-source scans from Paul Rand's archive (IBM 'The IBM Look' 1972, 'Use/Abuse of the Logo' ca. 1969, Graphic Design Guide 1981; Westinghouse, Cummins, Yale) plus nearly 200 identity manuals from the Ichiyama collection.",
+        "notes": "Acquired 2019; includes Dennis Y. Ichiyama collection manuals such as the PTT Company Style Handbook (Studio Dumbar & Total Design, 1979). Some records may require a login.",
+        "extractionTargets": [
+          "logo use/abuse plates (correct vs. incorrect, side by side)",
+          "Rand's proprietary typefaces and ligature rules (e.g. Westinghouse Gothic)",
+          "Dutch PTT/Total Design manual grids as a European comparison"
+        ]
+      },
+      {
+        "name": "Design Reviewed (Brand Guidelines + Rise of Corporate Identity)",
+        "url": "https://designreviewed.com/format/brand-guidelines/",
+        "lineages": [
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Browsable archive of scanned mid-century print artefacts filed by format, designer and movement: brand guideline manuals, Wim Crouwel/Total Design Stedelijk catalogues and the Rise of Corporate Identity section.",
+        "notes": "Includes the Lucky Strike international graphics manual (c. 1970s), the Empire IBM facsimile, Wim Crouwel/Total Design Stedelijk catalogues (https://designreviewed.com/designer/wim-crouwel/) and https://designreviewed.com/design-movement/rise-of-corporate-identity/. Artefact pages are open; some articles are members-only.",
+        "extractionTargets": [
+          "full-page artefact scans with physical dimensions",
+          "cross-company comparison of manual page structures",
+          "Crouwel's grid-driven catalogue covers"
+        ]
+      },
+      {
+        "name": "Primitive Icons 'made with Crate' figure pictograms",
+        "url": "https://x.com/Metagravity0/status/2128784949172163053",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Fifteen solid-black human pictograms (sleeping, juggling, running, kicking, skateboarding, hoop, meditating, framed window, falling...) generated with Crate, the author's custom-icon desktop app for the Primitive Icons pack (announced as a private beta).",
+        "notes": "The pack itself (Primitive8 Icon Factory: https://factory.primitive8.cc/icons; @primitive8/icons v0.1.0) is a stroke UI set: 2,007 icons in five styles (outline, solid, duotone, inverse, spark), 14/16/20/24 px, 1.5 stroke, four corner styles. The figures are not one of those styles; they are Crate output. The pack is browsable on the site but has no published package, license or price; the icon-pack entries list openly licensed figure sets. Source lineage: in the replies the author confirmed the figures were based on Dlanid's (Denis Davydov) hand-inked figure sheet (https://x.com/Metagravity0/status/2128794286263283837). Crate turns the rough ink cut-outs into smooth rounded vector blobs while keeping the poses. Layout: a centered 6-6-3 specimen grid floating in a large white field with equal gutters, no labels and no frames. Type: none; the figures carry everything. Shape: one solid fill per glyph, soft rounded blob limbs with tapered terminals, round dot heads (some with a knocked-out eye), small props (Zzz, sparkle star, skateboard, hoop) drawn at the figure's weight, and near-identical optical mass across very different poses. Color: pure black on white, zero accent. Motion: none in the still, but every pose is caught mid-action, so the sheet reads as a run of gestures. A humanist, playful successor to Aicher's 45-degree Munich '72 pictograms.",
+        "extractionTargets": [
+          "one solid fill per pictogram with equal optical mass across poses",
+          "rounded blob limbs with tapered terminals instead of uniform-stroke stick figures",
+          "props drawn at the same weight as the figure",
+          "centered specimen grid in a large white field, no labels or frames",
+          "mid-action poses that imply motion in a static sheet"
+        ]
+      },
+      {
+        "name": "Gerd Arntz Web Archive (Isotype pictograms)",
+        "url": "https://gerdarntz.org/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Archive of the Isotype pictograms Gerd Arntz (1900-1988) drew with Otto Neurath for statistics and activism: flat solid silhouettes reduced to essentials and designed to repeat in rows as units of quantity.",
+        "notes": "The historical root of solid-silhouette figure systems like the Primitive Icons set. Research context: University of Reading's Isotype Revisited project (2007-2011, Otto and Marie Neurath Isotype Collection; https://isotyperevisited.org/isotype-revisited). Rudolf Modley, Neurath's Vienna assistant, carried the method to the US (Pictorial Statistics Inc., 1934). Local anchor pg_modley1938_isotype_chart.jpg is his 1938 chart, public domain in the US.",
+        "extractionTargets": [
+          "flat solid silhouettes with no outline or interior detail",
+          "figures designed to repeat in rows as counting units",
+          "consistent proportions across a large vocabulary"
+        ]
+      },
+      {
+        "name": "AIGA/DOT Symbol Signs (1974-79, public domain)",
+        "url": "https://en.wikipedia.org/wiki/DOT_pictograms",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "50 transportation pictograms (34 in 1974, 16 added in 1979) by Roger Cook & Don Shanosky with AIGA for the US Department of Transportation, after surveying earlier sets including Tokyo International Airport and Munich 1972.",
+        "notes": "US-government work, so public domain; examples are set in Helvetica Medium. The neutral geometric baseline that makes more expressive figure sets read as characterful.",
+        "extractionTargets": [
+          "pictogram meaning-first: survey, rate legibility, then draw",
+          "uniform geometric figure built from consistent primitives",
+          "pictogram + start-case Helvetica Medium label pairing"
+        ]
+      },
+      {
+        "name": "Dlanid (Denis Davydov) hand-inked figure pictograms - the direct source of the Primitive figures",
+        "url": "https://dlanid.com/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Brand identity and illustration studio (clients cited in its bio include Coca-Cola, FIFA, NBA, NHL and Microsoft).",
+        "notes": "Its numbered 3x3 sheet of ink figures (flying kick, meditation inside a ring, framed contortion, crouch with a sparkle, sprinter, crowned runner, high kick) is what @offzerosupply matched to the Primitive set (https://x.com/offzerosupply/status/2128791559651131598) and what the author confirmed as the source sheet. Compared with the vector version: rough brush and cut-paper edges, angular chunky limbs, dot or slit heads, small hand-numbered captions, warm off-white paper, same mid-action vocabulary. This is the more human original; the Primitive set is its smoothed systematisation. (c) Dlanid Designs; view only.",
+        "extractionTargets": [
+          "hand-inked silhouettes whose rough edges carry energy",
+          "one decisive gesture per figure, caught at the peak of the action",
+          "a numbered specimen grid as presentation, with tiny handwritten indices",
+          "a figure that interacts with one simple geometric device (ring, frame, sparkle)"
+        ]
+      },
+      {
+        "name": "IOC Olympic Studies Centre: The Sports Pictograms of the Olympic Summer Games, Tokyo 1964 to Rio 2016",
+        "url": "https://stillmed.olympic.org/media/Document%20Library/OlympicOrg/Factsheets-Reference-Documents/Games/Pictograms/Reference-document-The-Sports-Pictograms-of-the-OG-from-Tokyo-1964-to-Rio-2016.pdf",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Official 2017 reference document with one plate and one page of description per Games: the best side-by-side study of how solid figure pictograms are constructed.",
+        "notes": "Examples: Tokyo 1964 uses a few graphic elements and implies the trunk by contrast; Moscow 1980 uses 30/60-degree lines with rounded corners and a one-piece body plus a separate head; Los Angeles 1984 uses ten parts (circle head, oval trunk, eight limb segments); Sydney 2000 builds limbs from boomerangs; Beijing 2008 takes rounded forms from seal script. © IOC; non-commercial research use.",
+        "extractionTargets": [
+          "figure built from a small, fixed kit of solid parts",
+          "trunk implied by negative space between limbs",
+          "construction rule (angle set, part count, cultural motif) stated per system",
+          "same figure grammar held across 20-50 different sports"
+        ]
+      },
+      {
+        "name": "Tokyo 1964 Olympic pictograms (Yoshiro Yamashita / art direction Masaru Katsumie)",
+        "url": "https://peoplesgdarchive.org/item/6663/tokyo-1964-olympic-pictograms",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "The first Olympic sport pictogram set (20 originals): solid pieces separated by white gaps, the torso left as negative space, and some sports shown only through the active body part. They sit in flat color fields on the programme covers.",
+        "notes": "Local anchor pg_tokyo1964_programme_pictograms.jpg is an exhibition photo (Agência Brasil, CC BY 2.0, via Wikimedia Commons).",
+        "extractionTargets": [
+          "solid limb segments separated by hairline white gaps",
+          "partial bodies: only the part doing the action",
+          "pictogram knocked out of a flat color field"
+        ]
+      },
+      {
+        "name": "Mexico 1968 Olympic pictograms (Lance Wyman)",
+        "url": "https://99percentinvisible.org/episode/mexico-68/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Wyman: 'They were not stick figures... a part of the body or a piece of the equipment or combination of the two.' Twenty color-coded pictograms (19 sports plus the Olympic Village), inspired by pre-Hispanic glyphs, where the part stands for the whole.",
+        "notes": "Hands, feet and equipment are fused into chunky solid shapes at one weight. Extra: https://artsandculture.google.com/story/mexico-1968-the-first-global-look-the-olympic-museum/AQWBIphtIsVfKA. Local anchor pg_mexico68_wrestling_pictogram.jpg (CC BY-SA 4.0, Wikimedia Commons).",
+        "extractionTargets": [
+          "body part + equipment fused into one solid glyph",
+          "glyph inside a rounded-square tile, one color per discipline",
+          "cultural motif (pre-Hispanic glyphs) as the system's construction logic"
+        ]
+      },
+      {
+        "name": "Tokyo 2020 kinetic sport pictograms (Masaaki Hiromura; animation Kota Iguchi)",
+        "url": "https://en.wikipedia.org/wiki/2020_Summer_Olympic_pictograms",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "50 Olympic designs for 33 sports (released 12 March 2019) plus 23 Paralympic designs, in unframed 'Free Type' and 'Frame Type' versions. The torso is left white so the twist of the waist reads, upper-body sports drop the legs, and props sit at the figure's weight.",
+        "notes": "73 animated versions (unveiled 26 February 2020) run appear, hold, disappear: the canonical case of motion added to a static pictogram system. Extras: https://www.paralympic.org/news/tokyo-2020-unveils-kinetic-sport-pictograms-games-first and https://www.designboom.com/design/tokyo-2020-kinetic-pictograms-olympic-games-03-09-2020/. © TOCOG/IOC.",
+        "extractionTargets": [
+          "white torso knockout that makes the twist legible",
+          "motion grammar: appear, hold the peak pose, disappear",
+          "framed and unframed variants of one figure"
+        ]
+      },
+      {
+        "name": "Yukio Ota: running-man exit pictogram (ISO 7010 E001) and LoCoS",
+        "url": "https://en.wikipedia.org/wiki/Yukio_Ota",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Ota's (b. 1939) running man won a 1979 contest against about 3,000 entries and became the ISO emergency-exit sign (sources date ISO adoption 1984-1987). A solid figure in mid-stride with a separate round head, separated from the door by a white outline.",
+        "notes": "LoCoS (1964) is his pictographic 'visual Esperanto'. Extras: https://peoplesgdarchive.org/item/13588/iso-7010-e001-running-man-exit-sign and https://www.logodesignlove.com/yukio-ota-locos. The ISO_7010_E001.svg on Wikimedia is public domain; it appears in local anchor pg_pd_olympic_style_and_iso7010_sheet.png.",
+        "extractionTargets": [
+          "a single stride pose readable at any size and distance",
+          "separate round head, one-piece body",
+          "white separation line where the figure meets another shape"
+        ]
+      },
+      {
+        "name": "Wikimedia Commons unofficial Olympic sport pictograms (public domain)",
+        "url": "https://commons.wikimedia.org/wiki/File:Athletics_pictogram.svg",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Free SVG set (drawn 2006 by Parutakupiu, vectorised 2008 by Thadius856, released into the public domain worldwide).",
+        "notes": "Formally the closest free match to the Primitive figures: each limb a separate solid blade, rounded at the joint and tapering to a point, a plain circular head, gaps between the parts, and props as simple rings. Use it as the license-safe construction study. Watch out: Skateboarding_pictogram.svg is by another author and is CC BY-SA 4.0.",
+        "extractionTargets": [
+          "tapered blade limbs: round at the joint, pointed at the extremity",
+          "circle head floating free of the body",
+          "consistent gap width between body parts"
+        ]
+      },
+      {
+        "name": "Keith Haring figure language (Keith Haring Foundation)",
+        "url": "https://www.haring.com/!/about-haring/bio",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Haring (1958-1990) drew hundreds of chalk figures in the New York subway between 1980 and 1985, sometimes 40 in a day, then opened the Pop Shop (1986).",
+        "notes": "It is a fixed vocabulary of faceless figures in heavy, even outline, always dancing, falling or carrying, with radiating motion ticks around the body. The street-art ancestor of pictograms caught mid-action. Licensing: all uses need Foundation clearance (https://www.haring.com/kh_foundation/licensing).",
+        "extractionTargets": [
+          "faceless figures whose whole meaning is in the pose",
+          "short radiating ticks as motion and energy marks",
+          "a small, repeatable figure vocabulary used like a typeface"
+        ]
+      },
+      {
+        "name": "Geoff McFetridge (Champion Graphics)",
+        "url": "https://www.ignant.com/2017/03/28/stylized-paintings-with-a-sense-of-humor-by-geoff-mcfetridge/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Los Angeles artist (Champion Graphics, founded 1996) whose figures are pared down to logo-like archetypes ('my paintings are as much rooted in logos as they are in art history'): flat shapes, dry wit, often drawn from memory.",
+        "notes": "He designed Apple Watch's 'Artist' face (https://9to5mac.com/2021/01/12/comment-i-think-more-artist-apple-watch-faces-are-on-the-way/). He shows how pictogram reduction can carry humor and character without cartoon clichés. Also: https://tokion.jp/en/2020/07/28/tokion-geoff-mcfetridge/. © Geoff McFetridge.",
+        "extractionTargets": [
+          "figure reduced to a logo-like archetype",
+          "humor carried by pose and juxtaposition, not faces",
+          "flat shapes in a restricted palette"
+        ]
+      },
+      {
+        "name": "Pictogram compendia: Henry Dreyfuss, Symbol Sourcebook (1972) and Rudolf Modley, Handbook of Pictorial Symbols (1976)",
+        "url": "https://archive.org/details/symbolsourcebook0000henr",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "The two classic reference books for comparing pictogram vocabularies. Dreyfuss (McGraw-Hill, 1972, 292 pp) classifies symbols by discipline, shape and color and covers Semantography and Isotype; the Internet Archive copy is a controlled-lending loan.",
+        "notes": "Modley (Dover, 1976) collects 3,250 examples (https://en.wikipedia.org/wiki/Rudolf_Modley). Use them to check that a new figure set is not reinventing an existing glyph by accident.",
+        "extractionTargets": [
+          "cross-system comparison of one meaning (run, sleep, sit) across many sets",
+          "classification by shape family"
+        ]
+      },
+      {
+        "name": "IBM Heritage: design program, logo, Selectric and 1964 World's Fair pages (official)",
+        "url": "https://www.ibm.com/history/design-program",
+        "lineages": [
+          "corporate-modernist-standards-manual",
+          "corporate-modernist-advertising"
+        ],
+        "focus": "IBM's own history of the program Thomas Watson Jr. started by hiring Eliot Noyes in 1956 (Tiffany Award 1966).",
+        "notes": "Captioned images include Paul Rand's 1964-65 World's Fair program cover, the 1979 and 1980 annual reports, 'Use of the Logo / Abuse of the Logo' (1982) and Rand's 1985 poster 'He who stops being better...'. The logo page (https://www.ibm.com/history/logo) dates the City Medium-based logo to 1956, the 8-bar logo to 1972 and the rebus to 1981, with typewriter-ribbon packaging. The Selectric page (https://www.ibm.com/history/selectric) shows real 1961-62 ads: rows of type balls with a light sans headline and three ragged columns, and the machine cut out on white with a two-colour slab headline. The World's Fair page is https://www.ibm.com/history/64-65-worlds-fair. (c) IBM; view only, no mirroring.",
+        "extractionTargets": [
+          "product ads built from repeated product parts (type balls) as pattern",
+          "machine cut out on white with a two-colour headline",
+          "IBM blue fields and the striped logo used as pattern",
+          "annual-report covers as one geometric idea"
+        ]
+      },
+      {
+        "name": "Paul Rand website: IBM (annual reports, posters, packaging, guidelines)",
+        "url": "https://www.paulrand.design/work/IBM.html",
+        "lineages": [
+          "corporate-modernist-standards-manual",
+          "corporate-modernist-advertising"
+        ],
+        "focus": "About 1,450 IBM images: annual reports 1957-1991 (many with full interiors), the guideline set (The IBM Look, Use/Abuse of the Logo, Graphic Design Guide, Sign Standards), posters 1975-1991 and packaging.",
+        "notes": "Covers posters (Golden Circle 1981, Resource Management 1980, S/390 1990), packaging (ribbons, Magnabelt, pencil and lead boxes), rebus items, TV commercials and stationery. A 'Not Rand' section separates 1950s IBM brochures, which is useful for attribution. The 1957 report has an ultramarine cover with a fisheye photo in a circle crossed by hairlines; the packaging crops a huge diagonal 8-bar logo across box faces in blue, yellow, orange and grey. (c) all rights reserved.",
+        "extractionTargets": [
+          "logo cropped huge across packaging faces as a colour pattern",
+          "annual-report cover as one photographic or geometric gesture",
+          "small wordmark sign-off with a large empty field"
+        ]
+      },
+      {
+        "name": "Library of Congress: Ken White IBM posters (no known restrictions)",
+        "url": "https://www.loc.gov/item/2015646142/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Eight silkscreen posters (53 x 38 cm) by Ken White for IBM (1972-1975), catalogued 'No known restrictions on publication', including Pattern for progress, Wear safety shoes and Technical vitality.",
+        "notes": "Full set: Let's give safety a hand, Wear safety shoes, S curity L eak, Pattern for progress (Equal Opportunity, 1972), Every man with an idea... (1974), Mess with your mind... technical vitality (1974), Share yourself... teach and Expand yourself... learn (both 1975). Images: https://tile.loc.gov/storage-services/service/pnp/ppmsca/43500/43566v.jpg to 43573v.jpg. Pattern for progress breaks the 8-bar logo into pink, yellow, brown and black dashes; technical vitality spells MIND in hairlines on black.",
+        "extractionTargets": [
+          "the corporate logo dismantled into a pattern that carries the message",
+          "one visual pun per poster (S curity L eak, hands, moths around a bulb)",
+          "flat silkscreen inks, two or three colours, on black or one saturated field",
+          "small bold grotesque headline in a corner"
+        ]
+      },
+      {
+        "name": "The IBM Poster Program (Robert Finkel & Shea Tillman, Lund Humphries 2021)",
+        "url": "https://www.lundhumphries.com/blogs/features/the-wild-ducks-of-the-ibm-poster-program",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Book on IBM's in-house poster program, started in the late 1960s by staff designer Ken White (a Rand student at Yale) at the new Boulder Design Center, with John Anderson and Tom Bluhm.",
+        "notes": "Examples: Let's Give Safety a Hand (White, 1972 here; the Library of Congress says 1968), Virtual Storage Systems: IBM System 370 (Anderson, 1972), Ride Share Month (Bluhm, 1983). Auburn University's 'Visual Memoranda' exhibit (https://cadc.auburn.edu/visual-memoranda-exhibit/) notes the designers worked partly on their own time and the posters were silkscreened or offset in Denver.",
+        "extractionTargets": [
+          "internal communication posters held to gallery standards",
+          "safety, learning and equal-opportunity messages turned into wit",
+          "one designer's voice per poster within a shared corporate system"
+        ]
+      },
+      {
+        "name": "Paul Rand, Eye-Bee-M rebus poster (1981): Cooper Hewitt and SFMOMA",
+        "url": "https://www.sfmoma.org/artwork/2015.641/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Rand's rebus poster for IBM: an eye, a bee and the striped M as three flat pictograms on one horizontal line across a black field, tiny caption type at the foot.",
+        "notes": "Cooper Hewitt holds it as an offset lithograph, 91.6 x 61.1 cm (open CC0 metadata: https://github.com/cooperhewitt/collection; image https://images.collection.cooperhewitt.org/49899_ace8c0378089f8bd_b.jpg), plus Ken White IBM posters such as Color Blind (1974). SFMOMA holds a signed 36 x 24 in lithograph. (c) IBM; images are not CC0.",
+        "extractionTargets": [
+          "logo turned into a rebus of three pictograms",
+          "pictograms in flat colour on a black field with a huge empty margin",
+          "caption type tiny and subordinate"
+        ]
+      },
+      {
+        "name": "Eames Office for IBM (1964 World's Fair pavilion, Mathematica, A Computer Perspective, Powers of Ten)",
+        "url": "https://www.eamesoffice.com/the-work/ibm-pavilion-ny-worlds-fair/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "IBM commissioned the 1964 New York World's Fair pavilion (Saarinen with the Eames Office doing exhibits, graphics, signage and the 22-screen 'Think' film).",
+        "notes": "Mathematica (1961) was IBM-sponsored; A Computer Perspective (1971-75) ran at IBM's Corporate Exhibit Center; Powers of Ten (1977) was made for IBM according to ICON magazine. Whether A Communications Primer (1953) was commissioned is uncertain. Fonts In Use has the Powers of Ten brochure (Franklin Gothic and Univers) and the 1968 'A Computer Glossary' poster. Related pages: /the-work/mathematica/, /a-computer-perspective/, /powers-of-ten/. (c) Eames Office.",
+        "extractionTargets": [
+          "information as exhibition: timelines, specimen walls, multi-screen film",
+          "playful science explanation within a corporate program"
+        ]
+      },
+      {
+        "name": "Computer History Museum: IBM brochures 1954-1983 and the 2023 IBM design donation",
+        "url": "https://www.computerhistory.org/brochures/g-i/international-business-machines-corporation-ibm/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Twenty IBM product brochures (1954-1983) with full PDFs, e.g. the 1964 System/360 brochure (a red-orange field with circuit-like blocks above a blue band with the System/360 name).",
+        "notes": "The blog post https://computerhistory.org/blog/ibm-and-the-transformation-of-corporate-design/ describes a 2023 donation of several hundred Eames, Rand and IBM-staff artefacts, including Rand's 1964 Fair brochure and 1950s carbon-paper packaging. More product covers in the same set: 650 (1955), 705 (1954: core-memory photo with a red disc), 709 (1957: huge red slab 'IBM' beside an outline '709'), RAMAC 1401 (1959: black and white stripes), System/370 DOS/VS (1973: a grid of purple outline '370's on blue) and the 1983 PCjr (Little Tramp campaign). No commercial use.",
+        "extractionTargets": [
+          "product brochure covers as abstract colour-block diagrams",
+          "system name set large in a single colour band"
+        ]
+      },
+      {
+        "name": "Wikimedia Commons: Category IBM advertisements",
+        "url": "https://commons.wikimedia.org/wiki/Category:IBM_advertisements",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Freely licensed IBM ads: IBM Japan Model 72 Kana Selectric ads (1964-65, public domain; machine on saturated cyan), a System/360 announcement page (CC BY 2.0) and Ken White's Pattern for Progress (public domain).",
+        "notes": "The System/360 page pairs huge condensed 'IBM SYSTEM/360' with cut-out figures beside two columns of copy. The 'Eye Bee M Rebus Logo.jpg' public-domain tag is questionable. Also: an IBM Japan Model 72 ad (Nov 1964, National Diet Library, big blue slab 'IBM MODEL 72' and a hand inserting a type ball; public domain in Japan, not in the US), a 1952 'IBM Electric Typewriters' ad (script headline, old boxed logo, green machine and yellow roses: a pre-Rand baseline) and Willy Pragher's 1955 photo of the IBM Freiburg window (CC BY 3.0 DE).",
+        "extractionTargets": [
+          "product on one saturated colour field",
+          "condensed display headline with cut-out figures and two columns of copy"
+        ]
+      },
+      {
+        "name": "IBM in-house designers: Design Reviewed (Bob Salpeter) and Fonts In Use (IBM tag)",
+        "url": "https://designreviewed.com/artefacts/ibm-world-trade-education-center-enrollment-poster-c-1960s/",
+        "lineages": [
+          "corporate-modernist-standards-manual",
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Design Reviewed artefacts by Bob Salpeter, 'trained by Paul Rand at IBM': a 1960s World Trade Education Center enrollment poster and an IBM 4331 brochure (1979).",
+        "notes": "Its members-only article 'The Mid Century Graphic Design of IBM' names in-house designers Arthur Boden, Clarence Lee, Charles Keddie and Mary Beresford. Fonts In Use's IBM tag (https://fontsinuse.com/tags/1193/ibm) covers the Powers of Ten brochure, the Eames 'A Computer Glossary' poster (1968) and Dutch IBM typewriter ads (about 1984). (c) all rights reserved.",
+        "extractionTargets": [
+          "the house style carried by many staff designers, not only Rand",
+          "typeface choices documented per piece"
+        ]
+      },
+      {
+        "name": "eMuseum, Museum fur Gestaltung Zurich: Swissair, Geigy, Olivetti, Braun, Lufthansa posters",
+        "url": "https://www.emuseum.ch",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Searchable Swiss design collection (search counts: Swissair 618, Geigy 587, Olivetti 238, Braun 227, Pintori 73, Lufthansa 21).",
+        "notes": "Examples: GGK (Gerstner, Gredinger + Kutter) Swissair ads 1975-90 with stacked heavy sans in rainbow inks on white (object 25-0324, 1976); Braun 'Ins Gesicht geschrieben: SM 3' (1960, Gerstner + Kutter, logo by Wolfgang Schmittel, /en/objects/14821), lowercase sans and a product photo on blue-grey; Pintori 'Lettera 22' (1951, /en/objects/10275); Ballmer 'Lettera 32' (1968, /en/objects/5393); Fred Troller's Geigy ad (1965, /en/objects/86392), a flat geometric figure on solid green. Use beyond viewing needs permission.",
+        "extractionTargets": [
+          "Swiss pharma and airline ads: flat geometric figures, heavy sans stacks",
+          "lowercase sans with one product photo",
+          "Pintori's playful product fragments around the typewriter"
+        ]
+      },
+      {
+        "name": "MoMA collection: Frykholm, Pintori, Chermayeff, Vignelli/Knoll, Herman Miller, Swissair",
+        "url": "https://www.moma.org/collection/works/5897",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Verified through MoMA's CC0 collection dataset (https://github.com/MuseumofModernArt/collection; images are licensed separately via Art Resource/Scala).",
+        "notes": "22 Steve Frykholm Herman Miller picnic posters (works/5897, 1971 screenprint), 11 Giovanni Pintori Olivetti posters (works/7243, the 1947 abacus poster: coloured beads on black, tiny lowercase 'olivetti'), Walter Ballmer 'Stile Olivetti' 1961 (works/6380), Ivan Chermayeff Mobil Showcase posters 1977 (works/5875, 7231), Massimo Vignelli's Knoll International Graphic Program 1966-80 (works/89306, 199264-70: full-bleed cropped photos under a small sans band), Swissair posters by Kurt Wirth 1956 and Bingler 1964, and George Tscherny's George Nelson ads for Herman Miller 1954.",
+        "extractionTargets": [
+          "flat colour objects on black or white with a tiny wordmark",
+          "full-bleed cropped photo with a small sans header band (Knoll)"
+        ]
+      },
+      {
+        "name": "Cooper Hewitt: Herman Miller picnic posters and Mobil posters (open metadata)",
+        "url": "https://github.com/cooperhewitt/collection",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "CC0 metadata (images are not CC0): Stephen Frykholm's 1971 Herman Miller watermelon picnic poster (screenprint, 100.5 x 63.7 cm, 1981-29-172) and Ivan Chermayeff's Mobil posters.",
+        "notes": "Frykholm made 20 annual picnic posters ('rendered in the spirit of pop'; https://www.cooperhewitt.org/2013/06/18/a-nice-day-for-a-picnic/). Chermayeff's Mobil posters include 'Churchill: The Wilderness Years' (1987-23-4: bowler hat, white scribble and cigar on flat blue) and 'Pride and Prejudice' (1987-23-7). Images: https://images.collection.cooperhewitt.org/80024_022fd2e74d9d2d00_b.jpg and 101180_edb0274565b36906_b.jpg.",
+        "extractionTargets": [
+          "food or objects cropped close and reduced to flat colour shapes",
+          "one iconic object stands for a whole TV series",
+          "serif or sans text block small in a corner"
+        ]
+      },
+      {
+        "name": "Container Corporation of America: 'Great Ideas of Western Man' (SAAM) and the CCA program",
+        "url": "https://chicagodesignarchive.org/essay/container-corporation-america-and-graphic-design-chicago",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Walter Paepcke founded CCA in 1926 and hired Egbert Jacobson in 1936; Cassandre made 12 grayscale ads in 1937-38; the 'Great Ideas of Western Man' campaign began in the early 1950s, never showed products, and Herbert Bayer sat on its selection committee.",
+        "notes": "John Massey became design director in 1964 (flat colour, simple geometry, lowercase Helvetica). The Smithsonian American Art Museum holds 121 commissioned artworks from the campaign (accession 1984.124.x, e.g. Jacob Lawrence 1958, Munari 1959, Kauffer 1953, Massey 1963): https://americanart.si.edu/search/artworks?query=%22Great%20Ideas%20of%20Western%20Man%22. Not open access.",
+        "extractionTargets": [
+          "brand advertising that sells an idea, not a product",
+          "commissioned art plus a short quotation and a small sign-off"
+        ]
+      },
+      {
+        "name": "Olivetti advertising: Associazione Archivio Storico Olivetti",
+        "url": "https://www.archiviostoricolivetti.it/en/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "The Olivetti historical archive, with digital archives of about 60,000 'Collezioni Olivetti' records (https://archividigitaliolivetti.archiviostoricolivetti.it/en/) and an 'Olivetti advertising posters' virtual exhibition.",
+        "notes": "It lent originals to 'Giovanni Pintori: Pubblicita come arte' (m.a.x. museo, Chiasso, 2024-25). Pintori's posters turn product parts, numbers and letters into colourful abstract fields. Use requires written permission.",
+        "extractionTargets": [
+          "product fragments and numerals as a playful abstract field",
+          "tiny lowercase wordmark against a dense image"
+        ]
+      },
+      {
+        "name": "Letterform Archive on the Internet Archive: Rand Westinghouse and Pintori Olivetti scans",
+        "url": "https://archive.org/details/letterformarchive",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "1,779 Letterform Archive items, including Paul Rand's Westinghouse annual-report covers (1970, 1974, 1978, 1979) and 'Men who do nothing but think' (LfARand0093), plus 28 Pintori Olivetti items (lfapintori*).",
+        "notes": "The 1974 Westinghouse cover uses giant numerals in green, red, yellow and black, one filled with photo texture. Images: https://archive.org/download/LfARand0019/LfA_Rand_0019_001.jpg and https://archive.org/download/LfARand0093/LfA_Rand_0093_001.jpg. Copyright status unknown; accessible for education and research.",
+        "extractionTargets": [
+          "year numerals as the whole cover composition",
+          "handwritten headline against a silhouette and formula"
+        ]
+      },
+      {
+        "name": "Westinghouse by Paul Rand (logo 1960, annual reports, composer ads)",
+        "url": "https://www.paulrand.design/work/Westinghouse.html",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "About 130 images: the 1960 logo, annual reports 1964-81, the 1961 Graphics Identification Manual and the 1971-72 Pittsburgh Symphony composer ads.",
+        "notes": "Fonts In Use (https://fontsinuse.com/uses/30290/westinghouse-product-ads) notes the 1972 ads set each composer's name in a different display face (Thorowgood, Clarendon, Bifur, Superba, Onyx) over Helvetica body copy. (c) all rights reserved.",
+        "extractionTargets": [
+          "one display face per ad as the image, over neutral body copy",
+          "logo-led corporate system extended to arts sponsorship"
+        ]
+      },
+      {
+        "name": "Mobil by Chermayeff & Geismar & Haviv",
+        "url": "https://cghnyc.com/work/project/mobil",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Case study of the Mobil identity: the red O echoes the round canopies and pumps and cues the pronunciation, with a redrawn Pegasus, a custom alphabet and the Masterpiece Theatre / Showcase poster series (e.g. the Churchill poster, https://wp.cghnyc.com/media/churchill-w-poster-1200x1836.jpg).",
+        "notes": "The 1964 date comes from other sources.",
+        "extractionTargets": [
+          "one red letter carrying the whole identity",
+          "sponsorship posters: one iconic object on a flat field"
+        ]
+      },
+      {
+        "name": "Herman Miller: Irving Harper ads (WHY) and Steve Frykholm (West Michigan Graphic Design Archives)",
+        "url": "https://www.hermanmiller.com/en_gb/stories/why-magazine/irving-harpers-graphic-design/",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Irving Harper worked at the George Nelson office from 1947 to 1963 and designed the 1946 'M' logo; the WHY article shows 20 ads from 1946-63 with fragmented, asymmetric layouts and objects abstracted into graphics.",
+        "notes": "The West Michigan Graphic Design Archives at Western Michigan University (https://graphicdesignarchives.org) list 77 Frykholm projects for Herman Miller (1970-2015), plus Harper and Barbara Loveland. Personal, non-commercial use with attribution.",
+        "extractionTargets": [
+          "furniture abstracted into graphic shapes",
+          "asymmetric fragmented layouts with small product names"
+        ]
+      },
+      {
+        "name": "IBM Heritage: product pages with captioned ads (305 RAMAC, 650, System/360, ThinkPad)",
+        "url": "https://www.ibm.com/history/ramac",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "object-poster-product-hero"
+        ],
+        "focus": "IBM's product history pages carry original marketing images for the 305 RAMAC, 650, System/360 and 1992 ThinkPad 700C, tracing four decades of product photography and typography.",
+        "notes": "Includes a 305 RAMAC brochure (teal ground, black 'IBM' box and red '305' box, wide thin capitals, disk stack photo), the 650 page's 'A New Concept of Data Processing' brochure (dated 1965 on the page, though the 650 launched in 1953), the /history/system-360 ad 'On April 7, 1964 the entire concept of computers changed' (full-bleed red, fingers holding a chip, small white centred copy) and 360 compass mark, and on /history/thinkpad a 1992 ThinkPad 700C ad (black product on black, colour screen as the only colour, thin dimension arrows; Richard Sapper's design, USD 4,350 at Comdex, Nov 1992). Related: https://www.ibm.com/history/650, https://www.ibm.com/history/system-360, https://www.ibm.com/history/thinkpad. (c) IBM; view only, no mirroring.",
+        "extractionTargets": [
+          "one dramatic product close-up on a full-bleed colour",
+          "black product on black with the screen as the only colour",
+          "thin technical callouts as decoration"
+        ]
+      },
+      {
+        "name": "IBM product announcement posters and packaging (Anderson, Rand, Regn)",
+        "url": "https://www.moma.org/collection/works/5488",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "object-poster-product-hero"
+        ],
+        "focus": "Product posters and packaging from IBM's design program: John Anderson's System/370 VSS poster (1972), Paul Rand's S/390 poster (1990), Johannes Regn's 'IBM Rev-Up' (1967) and Rand's ribbon boxes.",
+        "notes": "Anderson's 'Announcing: Virtual Storage Systems IBM System/370 Models 158, 168' (1972) puts a huge silver outline 'VSS' monogram with stacked white and grey grotesque on a near-black ground. Rand's 'A New Era Begins... September 1990' S/390 poster (Cooper Hewitt 2002-11-17) arranges seven rounded 'S/390' bars as a daisy on black. Regn's 'IBM Rev-Up' for the Office Products Division (1967, silkscreen, MoMA works/5488) pairs an op-art burst of rays, a pink striped logo and bold black 'REV-UP'. Rand's typewriter-ribbon boxes span a c.1959 grid of multicoloured slab logos and 1985-87 boxes with a giant diagonal striped logo bleeding off the edges (Cooper Hewitt). Image sources: Lund Humphries (https://www.lundhumphries.com/blogs/features/the-wild-ducks-of-the-ibm-poster-program), https://images.collection.cooperhewitt.org/49898_0f1aaab87f09fcdb_b.jpg and https://www.moma.org/collection/works/5488.",
+        "extractionTargets": [
+          "product name or model number as the hero graphic (VSS, S/390 daisy)",
+          "announcement posters: dark ground, one monogram, stacked grotesque",
+          "logo bleeding off packaging edges as pattern"
+        ]
+      },
+      {
+        "name": "Centre for Computing History (UK): IBM brochures",
+        "url": "https://www.computinghistory.org.uk/det/10436/IBM-System-370-with-Virtual-Storage/",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "object-poster-product-hero"
+        ],
+        "focus": "About 47 catalogued IBM items. 'A new direction in IBM system control programming: IBM System/370 with virtual storage' (24 pages, catalogued 1970, probably 1972): isometric stepped blocks in green, teal, blue and navy with a dot screen.",
+        "notes": "The IBM 1400 series brochure (catalogued 1965, /det/15924/): red 'IBM', black '14' and cyan overlapping '00', a red girl silhouette over cyan printout rolls. Also the IBM 4331 processor brochure (/det/2329/). No license stated.",
+        "extractionTargets": [
+          "model numbers overlapped in two colours as the cover",
+          "isometric colour blocks as a metaphor for system layers"
+        ]
+      },
+      {
+        "name": "Internet Archive: IBM typewriter and computer brochures (US, Italy, Finland)",
+        "url": "https://archive.org/details/ibm-selectric-composer-type-style-portfolio",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "object-poster-product-hero"
+        ],
+        "focus": "Scans (many uploaded by Marcin Wichary): the Selectric Composer type portfolio (May 1970; serif A-Z grid with cyan construction lines), the 1966 Selectric ad, the Mag Card Selectric brochure and 1955-1982 US/Italian/Finnish brochures.",
+        "notes": "Includes the 1966 Selectric ad 'Only the IBM Selectric lets you change the type...' (Office Equipment & Methods, Oct 1966), Mag Card Selectric brochure (brown pinstripes turning into condensed slab lettering), Selectric Type Styles (1972; golf-ball elements with large a/B/C/d), typewriter colours brochure (vivid blue ground), Electric Model B (1955; three IBM plugs and green caps on black), Executive (1956; handwritten 'It opens doors...' with red/blue/white triangles flying from an ajar door on charcoal), Solid Logic Technology (1964; macro black-and-white silicon dice with a red slab IBM), Correcting Selectric (1973; stacked cobalt grotesk in an 80% empty cream field), Electronic Selectric Composer (G549-0801, Jan 1975; black machine reflected on dark grey), Type Catalog (241-5687-4, July 1978; striped IBM knocked out of a white top band on buff), Series III Copier (1976; 3x3 hand-action photo grid on crimson), 1401 (1959) and Displaywriter (1982) brochures, IBM Italy's PS/2 Modello 50, and Finnish brochures: IBM 72 on jet black, IBM Executive on full-bleed crimson, Composer under a single centered line in white space, and 'IBM sanojenkäsittely' (silhouette history-of-writing pictograms ending in a Selectric type ball). Page images: archive.org/download/<id>/page/n0.jpg. No license stated.",
+        "extractionTargets": [
+          "type specimen as the product's cover",
+          "product parts (type elements) staged as characters",
+          "translucent overlapping planes as a data metaphor"
+        ]
+      },
+      {
+        "name": "Wayback Machine: former IBM Archives 'Vintage views of IBM ads' (1929-1983) and centennial design pages",
+        "url": "https://web.archive.org/web/20060827050246/www-03.ibm.com/ibm/history/exhibits/vintage/vintage_ads.html",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Archived IBM exhibit pages removed in the 2023 site redesign: seven captioned print ads (1929-1983) tracing the shift around the 1956 design program, plus the 2011 centennial 'Good Design Is Good Business' feature.",
+        "notes": "Pre-program baseline: Time (30 Dec 1929, clocks, VV9001; 22 Sep 1930, electric key punch, sorting and accounting machines overlaid on an 80-column punched card, VV9002), Business Week (18 Aug 1951, 'Piercing the Unknown' vacuum-tube rocket, VV9003), Sep 1954 EDP five-machine lineup (604/607/650/702/CPC, VV9004) and Feb/Apr 1955 Model B school ads (/exhibits/modelb/modelb_ad1.html, modelb_ad2.html). Post-1956 transformation: 'Mathematics Serving Man' (May 1960, Time/Newsweek, VV9005: a black upper field holding a flat blue triangle, yellow circle and red square on a thin shelf line above 'Euclid's geometry turned on the lights of logic', two serif columns and a small slab IBM) and the 1983 Displaywriter ad (VV9006: 'A thousand words is worth a picture', blue serif headline over a green CRT bar chart). Centennial feature: https://web.archive.org/web/20110310085748/www.ibm.com/ibm100/us/en/icons/gooddesign/index.html. (c) IBM; view only, no mirroring.",
+        "extractionTargets": [
+          "three primary geometric shapes on a black field selling an idea rather than hardware",
+          "before-and-after contrast between pre-1956 multi-product ads and post-1956 single-idea restraint",
+          "symmetric three-column print ad where the CRT chart is the lone colour accent"
+        ]
+      },
+      {
+        "name": "Bitsavers on the Internet Archive: IBM mainframe and workstation brochures (610, 4331/4341, 3270-PC, System/390)",
+        "url": "https://archive.org/details/bitsavers_ibm6105378_2172713",
+        "lineages": [
+          "corporate-modernist-advertising",
+          "corporate-modernist-standards-manual"
+        ],
+        "focus": "Full PDF scans of IBM computer brochures (1957-1990): the 610 Auto-Point Computer (53-7827, Aug 1957), 4331 and 4341 Processors (G520-3349-3, G520-3351-1, 1979-80), 3270-PC Graphics (G520-4220-0) and System/390 ESCON (GU20-0086, 1990).",
+        "notes": "The 1957 610 punched sheet scatters coral chalk math symbols (dx, pi, lambda, infinity, psi, Sigma) and three cut-paper white polygons on black. The 4341 and 4331 pair uses a three-column white Swiss header on black above 45-degree kinetic stripe arrows in cobalt or amber. The 3270-PC cover slices condensed '3270-PC' numerals with horizontal green, red and blue scanlines. The 1990 ESCON and System/390 covers (GU20-0082, GU20-0086) scale the 8-bar stripe rhythm up to page-wide ultramarine bars on white or grey beside Bodoni titles and one macro fibre-optic square. Also on the Internet Archive: Think magazine microfilm (1935-1962, https://archive.org/details/pub_think, controlled lending; cover thumbnails only, e.g. the May 1962 alchemical symbol grid).",
+        "extractionTargets": [
+          "brand stripe rhythm scaled up into page-wide architectural colour bars",
+          "cut-paper polygons and chalk math symbols on a pitch-black ground",
+          "paired product brochures differentiated by one colour swap (cobalt vs. amber) on a shared black grid"
+        ]
+      },
+      {
+        "name": "IBM PC 'Little Tramp' campaign (1981-87): the non-modernist contrast",
+        "url": "https://www.ejumpcut.org/archive/onlinessays/JC35folder/IBMtramp.html",
+        "lineages": [
+          "corporate-modernist-advertising"
+        ],
+        "focus": "Stephen Papson's Jump Cut essay (no. 35, 1990) on the Lord, Geller, Federico, Einstein campaign: hired in 1981, mime Bill Scudder as Chaplin's Tramp, a red rose beside the computer in every ad.",
+        "notes": "The 1983 PCjr brochure (Computer History Museum) shows the Tramp with bowler and cane beside a PCjr. Narrative illustration, serif type and humour instead of the Rand/Noyes grid: useful to show where IBM's consumer marketing left the corporate-modernist language. (c) IBM and Chaplin likeness rights.",
+        "extractionTargets": [
+          "contrast case: narrative character marketing vs. systematic modernism"
+        ]
+      },
+      {
+        "name": "MoMA: Lucian Bernhard object posters (Sachplakat, 1908-1914, public domain in the US)",
+        "url": "https://www.moma.org/collection/works/7140",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Bernhard's object posters: Stiller shoes 1908, Manoli 1910, Bosch-Licht 1913, Bosch spark plugs 1914, Osram Azo c.1910, Klein-Adler 1914, Vertex 1912 (works/7140, 5794, 5788, 5791, 7136, 7132, 220956; lithographs).",
+        "notes": "One product, larger than life, on a flat colour field (khaki, black, orange, teal), 2-4 colours, heavy custom brand lettering with no slogan, a small BERNHARD monogram; the Bosch plug sits diagonally with a starburst. Published 1908-1914, so public domain in the US. Verified via MoMA's CC0 dataset (https://github.com/MuseumofModernArt/collection).",
+        "extractionTargets": [
+          "one product, larger than life, on one flat colour field",
+          "brand name as the only text, in heavy custom lettering",
+          "2-4 flat inks, no slogan, tiny designer monogram"
+        ]
+      },
+      {
+        "name": "Cooper Hewitt: Bernhard's Adler typewriter poster and Olivetti product posters",
+        "url": "https://www.cooperhewitt.org/2013/05/16/seduced-by-an-object-poster/",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Cooper Hewitt's essay on object posters and its holdings: Lucian Bernhard's Adler typewriter poster (1909-10, public domain in the US), the Olivetti Divisumma poster (1953) and Milton Glaser's Olivetti posters (1976-77).",
+        "notes": "Bernhard's Adler poster (printed by Hollerbaum & Schmidt, 45.9 x 58.7 cm) places a black-outlined typewriter on flat green with a cream wordmark in a red-ruled black band. The Olivetti Divisumma poster (1953; museum attribution to Herbert Bayer is tentative) shows the product only as grey paper-tape loops with colour squares. Glaser's surreal Olivetti posters place a black typewriter low and centred. Metadata CC0 via https://github.com/cooperhewitt/collection; images not CC0.",
+        "extractionTargets": [
+          "the product reduced to its output (paper tape) instead of the machine",
+          "black-outlined product on a flat field with a banded wordmark"
+        ]
+      },
+      {
+        "name": "Wikimedia Commons: Plakatstil (Erdt, Hohlwein) and the Basel Poster Collection (public domain)",
+        "url": "https://commons.wikimedia.org/wiki/Category:Hans_Rudi_Erdt",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Public-domain scans: Hans Rudi Erdt's Manoli (1911) and Opel (c.1911), Ludwig Hohlwein's Leica (c.1926) and 455 scans contributed by the Basel Poster Collection.",
+        "notes": "Erdt's Manoli shows a red bellboy presenting tins under a blackletter wordmark and Opel pairs a chauffeur's head over a giant cream 'Opel'. Hohlwein category: https://commons.wikimedia.org/wiki/Category:Ludwig_Hohlwein. Basel Poster Collection (https://commons.wikimedia.org/wiki/Category:Media_contributed_by_Basel_Poster_Collection) includes Cappiello's Omega (1920) and Klinger's Cigarettes Gerber (1908); these are mostly figure-plus-brand rather than pure object posters.",
+        "extractionTargets": [
+          "giant wordmark carrying the composition",
+          "figure presenting the product in flat colour"
+        ]
+      },
+      {
+        "name": "MoMA: Swiss object posters (Stoecklin, Baumberger, Birkhauser, Leupin, Brun)",
+        "url": "https://www.moma.org/collection/works/6871",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Swiss Sachplakat in the 128 x 90 cm format: Niklaus Stoecklin's Gaba (1927) and Binaca (1941), Otto Baumberger's Marque PKZ (1923), Peter Birkhauser's Feba ink (1941), Herbert Leupin's Eptinger (1948) and Donald Brun's Bally (1950s).",
+        "notes": "Stoecklin's Gaba (printed by Wassermann) shows a blue profile swallowing a black lozenge; Baumberger's PKZ renders a hyperreal oversized coat collar with a small label; Birkhauser's Feba ink zooms into a giant pen nib. MoMA works/6871, 7886, 6613, 6202, 7239, 7643. Gaba and PKZ are public domain in the US only.",
+        "extractionTargets": [
+          "hyperreal close-up of the product's signature detail",
+          "one simple pictorial gag with the brand name",
+          "tall 128 x 90 portrait format"
+        ]
+      },
+      {
+        "name": "Olivetti product posters: Pintori, Glaser's Valentine, Programma 101",
+        "url": "https://www.moma.org/collection/works/6348",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Giovanni Pintori's product posters at MoMA: Summa 15 (c.1950; the photographed machine on a violet field of counting-hand drawings with one red rule), Tetractys (1957), Elettrosumma 22 (1962), 'Olivetti' (1947) (works/6348, 5209, 6356, 7243).",
+        "notes": "Milton Glaser with George Leavitt, Valentine (1969, Centre Pompidou, https://www.centrepompidou.fr/en/ressources/oeuvre/cxA9Lx9): a trompe-l'oeil wood-intarsia cabinet with the typewriter on a lower shelf. The Programma 101 sales brochure (July 1967, https://archive.org/details/olivettiprogramma101): the machine floating on black, lit green and yellow, tiny caps in the corner. (c) Olivetti / estates.",
+        "extractionTargets": [
+          "product photo on a field of hand-drawn signs about its function",
+          "product lit like an object on black",
+          "the product hidden inside a surreal image"
+        ]
+      },
+      {
+        "name": "Yusaku Kamekura: Nikon SP poster (1957)",
+        "url": "https://www.moma.org/collection/works/8781",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "'SP A Great New 35' (1957, silkscreen, 102.2 x 71.8 cm): no camera at all; the product is its name, 'SP' repeated in coloured condensed sans on black with a white italic Nikon logo.",
+        "notes": "Also at the People's Graphic Design Archive (https://peoplesgdarchive.org/item/13486/gui-cang-xiong-ce-yusaku-kamekura-nikon-sp), MOMAT (1990 reprint, https://www.momat.go.jp/craft-museum/en/collection/gd0196) and M+ ('Nikon Camera' 1957). (c) Kamekura estate.",
+        "extractionTargets": [
+          "the product name repeated as the entire image",
+          "condensed sans in saturated colours on black"
+        ]
+      },
+      {
+        "name": "Fondazione Pirelli: Armando Testa, Bob Noorda and other Pirelli tyre posters",
+        "url": "https://www.fondazionepirelli.org/en/activities/stories-from-world-of-pirelli/armando-testa-for-pirelli-flights-of-fancy/",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Testa turns the tyre into an animal: the Stelvio sketch (1954) and Atlante (1955; a truck tyre as an elephant, also a Milan billboard in 1956), black and red on cream with lowercase sans.",
+        "notes": "The foundation also holds Noorda's Rolle (1957); MoMA has Munari's Coria (1953), a 1963 Vignelli poster and Forster & Mulas's Sempione (1964, a giant cropped tyre photo) (works/7406, 6005, 6039). (c) Pirelli & C.",
+        "extractionTargets": [
+          "product transformed into a character (tyre as elephant)",
+          "two inks plus cream with a lowercase wordmark"
+        ]
+      },
+      {
+        "name": "Knoll and Herman Miller product posters (MoMA)",
+        "url": "https://www.moma.org/collection/works/199266",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "Massimo and Lella Vignelli's Knoll posters (1969; full-bleed extreme crops of furniture with small Helvetica titles), Armin Hofmann's Herman Miller poster (1962) and George Tscherny's Herman Miller ads (c.1954).",
+        "notes": "Vignelli's Knoll posters include 'The Bertoia Collection' and Saarinen (MoMA works/199266, 199267). Hofmann's 1962 Herman Miller poster stacks black Eames-shell silhouettes (works/7750); Tscherny's ads are works/497102. (c) Knoll / Herman Miller / designers.",
+        "extractionTargets": [
+          "extreme crop of one product as a full-bleed texture",
+          "small Helvetica title as the only text"
+        ]
+      },
+      {
+        "name": "HP-35 ads (1972): 'The Shirt Pocket Answer Machine'",
+        "url": "https://www.hewlettpackardhistory.com/item/marketed-to-the-consumer-2/",
+        "lineages": [
+          "object-poster-product-hero"
+        ],
+        "focus": "HP's archive: the HP-35 launched on 4 January 1972 and was HP's first consumer-advertised product.",
+        "notes": "The ad (Scientific American, October 1972, USD 395; also at http://www.decodesystems.com/hp-calculator-ads.html) frames the product as a shirt pocket: pinstriped fabric with a script headline, or a black-and-white photo of the calculator pulled from a pocket with long copy. (c) HP.",
+        "extractionTargets": [
+          "the product's size told by its context (a shirt pocket)",
+          "one tactile surface filling the frame with a script headline"
+        ]
+      },
+      {
+        "name": "Icon pack: game-icons.net (CC BY 3.0)",
+        "url": "https://game-icons.net/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "4,239 SVG silhouettes (counted in the game-icons/icons GitHub repo) by several authors (lorc, delapouite, caro-asercion, darkzaitzev...), CC BY 3.0 with attribution required.",
+        "notes": "Solid, dramatic, mid-action figures: sprint, high kick, meditation, skateboarding, juggler, dodging, acrobatic. Among open packs it has the strongest gesture energy, but the style varies by author and edges are sharp rather than rounded blobs. The raw SVGs are white on a black square: drop the background path and set the fill to black.",
+        "extractionTargets": [
+          "solid action silhouettes with props at the same weight",
+          "dynamic diagonal poses rather than upright neutral stances",
+          "per-author style drift: curate one author's set for consistency"
+        ]
+      },
+      {
+        "name": "Icon pack: Google Material Symbols, Fill (Apache-2.0)",
+        "url": "https://fonts.google.com/icons",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "The most consistent free solid figure grammar: a detached dot head and blunt-ended limb segments, the Olympic-pictogram lineage made UI-ready.",
+        "notes": "Sport and figure coverage includes sprint, sports_martial_arts, self_improvement (meditation), skateboarding, sports_gymnastics, sports_kabaddi and snowboarding. A variable font (FILL, weight, grade, optical size) plus SVG packages (@material-symbols/svg-400). Limbs are straight-sided rather than blobby; good base geometry to round off.",
+        "extractionTargets": [
+          "detached circular head + segmented solid limbs",
+          "fill toggle between outline and solid within one system",
+          "broad sport/action vocabulary in one consistent weight"
+        ]
+      },
+      {
+        "name": "Icon pack: Font Awesome Free, Solid (icons CC BY 4.0)",
+        "url": "https://fontawesome.com/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Chunky, rounded solid figures with the heaviest optical mass of the UI packs, closest to the Primitive figures' blob weight: person-running, person-skating, person-skiing, person-swimming, person-praying, person-falling, person-falling-burst (with impact ticks), person-through-window.",
+        "notes": "The free package (@fortawesome/fontawesome-free) licenses icons CC BY 4.0, fonts OFL-1.1 and code MIT. Heads mostly touch the body and poses are stiffer than the Primitive figures.",
+        "extractionTargets": [
+          "heavy rounded solid mass at small sizes",
+          "burst/impact ticks as a motion device",
+          "person-* naming that makes pose search easy"
+        ]
+      },
+      {
+        "name": "Icon pack: Pictogrammers Material Design Icons (Apache-2.0)",
+        "url": "https://pictogrammers.com/library/mdi/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Community icon library (@mdi/svg, 7,447 icons per Iconify) with a large human-figure vocabulary; run, karate, meditation, yoga, skateboarding, kabaddi, sleep and human-handsup are all present.",
+        "notes": "Same Material grammar as Google's set with more niche actions; useful for filling pose gaps.",
+        "extractionTargets": [
+          "long-tail action poses in one consistent grammar",
+          "human-* family of figure variants"
+        ]
+      },
+      {
+        "name": "Icon pack: Phosphor, Fill weight (MIT) - stroke-figure contrast",
+        "url": "https://phosphoricons.com/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Six weights (thin, light, regular, bold, fill, duotone), MIT. Its person-simple-* figures (run, walk, hike, bike, ski, snowboard, swim, throw, tai-chi) stay rounded-cap stroke stick figures with only the head filled, even in the fill weight.",
+        "notes": "That is the opposite of the Primitive figures' one-fill blob bodies, so it is useful as a contrast case. Tabler (MIT, uniform-stroke ring-head figures) is the same pattern.",
+        "extractionTargets": [
+          "contrast case: stroke limbs + solid head vs. one-fill body",
+          "rounded caps and joins as the softening device in stroke systems"
+        ]
+      },
+      {
+        "name": "Icon pack: IBM Carbon Design System Pictograms (Apache-2.0)",
+        "url": "https://carbondesignsystem.com/elements/pictograms/library/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "IBM's current pictogram library (@carbon/pictograms, 32-unit grid, even line weight): running/sports, four yoga poses, person--working, two-person-lift and more.",
+        "notes": "Line-drawn rather than solid, but it descends from IBM's house style, linking the corporate-modernist and pictogram lineages.",
+        "extractionTargets": [
+          "pictograms drawn on a fixed 32-unit grid with one line weight",
+          "figure + ground-line construction for poses",
+          "brand pictograms kept separate from UI icons (different size and purpose)"
+        ]
+      },
+      {
+        "name": "Icon pack: Human Pictogram 2.0 (pictogram2.com, Japan)",
+        "url": "https://pictogram2.com/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "Free figure pictograms that extend the ISO emergency-exit running man into everyday and absurd actions: flying knee kick, walking a dog, eating, giving a speech, flipping a table, samurai, Santa. About 1,000 entries (25 per page, 40 pages).",
+        "notes": "Free as design material for web, meetings and proposals; redistributing or selling the material itself is forbidden (https://pictogram2.com/?page_id=27). The exit-sign grammar applied to humor.",
+        "extractionTargets": [
+          "exit-sign figure grammar applied to narrative and humor",
+          "one figure system covering hundreds of everyday actions"
+        ]
+      },
+      {
+        "name": "Icon pack: ICOOON MONO (Japan) + Iconify (cross-pack search)",
+        "url": "https://icooon-mono.com/",
+        "lineages": [
+          "solid-gestural-pictogram-specimen"
+        ],
+        "focus": "ICOOON MONO: 6,000+ free monochrome icons (PNG/JPG/SVG, 16-512 px) with a person category; commercial use allowed without credit under its license (https://icooon-mono.com/license/).",
+        "notes": "Iconify (https://icon-sets.iconify.design/) searches 289 open icon sets (~590k icons per its API, Dec 2026) at once, with the license listed per set; searching 'run' or 'yoga' there is the fastest way to compare figure grammars across packs before choosing one.",
+        "extractionTargets": [
+          "search one pose across many packs before committing to a set",
+          "license check per set (CC BY vs MIT/Apache vs custom terms)"
+        ]
+      }
+    ],
+    "editorial-landing": [
+      {
+        "name": "BrandGuidelines.net",
+        "url": "https://www.brandguidelines.net/",
+        "focus": "Live official brand portals and editorial design system showcases (Vercel Geist, Mozilla, Mistral, ElevenLabs).",
+        "extractionTargets": [
+          "high-contrast typographic hierarchy",
+          "restraint over decorative cards",
+          "authentic brand voice"
+        ]
+      },
+      {
+        "name": "Deck.Gallery",
+        "url": "https://www.deck.gallery/",
+        "focus": "Editorial trend reports and visual essays with borderless image spreads and strong typographic rhythm.",
+        "extractionTargets": [
+          "borderless specimen grids",
+          "asymmetric editorial pacing",
+          "generous margins"
+        ]
+      }
+    ],
+    "app-workspace": [
+      {
+        "name": "BrandGuidelines.net",
+        "url": "https://www.brandguidelines.net/",
+        "focus": "Digital product design systems (Vercel Geist, Figma, GOV.UK) connecting brand identity to crisp functional UI.",
+        "extractionTargets": [
+          "monochrome or neutral Swiss chrome",
+          "strict contrast tokens",
+          "type-driven hierarchy"
+        ]
+      }
+    ],
+    "full-bleed-poster": [
+      {
+        "name": "Deck.Gallery",
+        "url": "https://www.deck.gallery/",
+        "focus": "Full-bleed cover slides (Strava Year in Sport, Formula 1, Zapion, Jacky Winter) using oversized display marks and bold color splits.",
+        "extractionTargets": [
+          "single monumental graphic gesture",
+          "edge-to-edge bleed",
+          "micro corner metadata"
+        ]
+      },
+      {
+        "name": "Branding Style Guides",
+        "url": "https://brandingstyleguides.com/",
+        "focus": "Poster-grade cover plates and transit/sports graphic manuals.",
+        "extractionTargets": [
+          "high-impact geometric marks",
+          "uncluttered full-field color blocks"
+        ]
+      }
+    ]
+  },
+  "antiClaudeSlopGrammar": [
+    "1 gesture per canvas/slide: never cram 4-6 equal cards, eyebrow pill tags, or command-chip walls into one frame.",
+    "Radical whitespace (68-88% flat breathing field for decks and brand guides): leave whole columns or quadrants intentionally empty.",
+    "Commit to 1 unmistakable color field or stark monochrome (pure #000/#FFF + 1 electric signature accent) instead of muddy warm-cream/amber SaaS defaults.",
+    "Scale tension >= 8x between display headline and body copy; ban decorative card borders, drop-shadowed glass boxes, icon-in-circle grids, AND 2nd-order Fake-Swiss corner-stamp slop (repetitive 01/04 fraction counters, 01 / MARK slash indices, EDITION 01 / SEOUL uppercase mono telemetry stamped in every corner).",
+    "For presentation decks: enforce <= 45 words per slide (covers/theses <= 15 words), exact 16:9 viewport framing, and varied slide archetypes across the sequence.",
+    "Reject unmotivated lo-fi / signal-inversion tropes (full-canvas 1-bit dithering, decorative ASCII/braille/block banners, full-viewport grain/CRT scanline overlays, and cosmetic 'Ink & Paper' light/dark mode rebranding) used to mask low-craft blemishes or project retro reassurance — allow them ONLY when intrinsically justified by the subject's data or physical medium (e.g. hardware RNG/hash visualization, real CLI output, print/e-ink media) and kept restrained in scope."
+  ],
+  "referenceLineages": [
+    {
+      "id": "pastel-minimal-thesis",
+      "label": "Pastel Minimal & Airy Thesis (Equals / Editorial Swiss)",
+      "categories": [
+        "presentation-deck",
+        "editorial-landing",
+        "brand-guidelines",
+        "mobile-showcase"
+      ],
+      "paletteMood": "Soft unexpected pastel field (#D7C5F6 lilac, #F2E2D2 warm chalk, or #D8ECFF ice) + crisp #FFFFFF 85% negative space + #111111 ink — ZERO neon green, ZERO dark cyber grids",
+      "structuralSignature": "Whisper-quiet 1-sentence thesis slides, clean geometric sans pairing, zero boxes or shadows, ZERO repetitive 01/04 corner folio spam",
+      "anchorHints": [
+        "dg_equals_01_cover.png",
+        "dg_equals_02_thesis.png",
+        "dg_equals_03_problem.png"
+      ],
+      "forbiddenClichés": [
+        "neon-green-on-black",
+        "dark-cyber-grid",
+        "card-deck-clutter"
+      ]
+    },
+    {
+      "id": "stark-monochrome-swiss",
+      "label": "Stark Monochrome Specimen (Vercel Geist / Markforged)",
+      "categories": [
+        "presentation-deck",
+        "brand-guidelines",
+        "editorial-landing",
+        "app-workspace",
+        "mobile-showcase",
+        "hardware-instrument"
+      ],
+      "paletteMood": "Pure #000000 and pure #FFFFFF with hairlines (#D4D4D8 / #27272A) ONLY — zero chromatic noise",
+      "structuralSignature": "Monumental single-glyph specimen plates, asymmetric 12-column Swiss spreads with intentionally empty left rail, strict typographic scale contrast >= 12x",
+      "anchorHints": [
+        "bg_vercel_geist_ui.png",
+        "bg_vercel_geist_print.png",
+        "dg_markforged_01_cover.png",
+        "dg_markforged_02_scope.png"
+      ],
+      "forbiddenClichés": [
+        "neon-accent-overuse",
+        "gradient-glow",
+        "rounded-feature-cards"
+      ]
+    },
+    {
+      "id": "high-contrast-split-sport",
+      "label": "High-Contrast Graphic Split (Strava 2021 / Formula 1)",
+      "categories": [
+        "presentation-deck",
+        "brand-guidelines",
+        "full-bleed-poster",
+        "mobile-showcase"
+      ],
+      "paletteMood": "Deep obsidian navy (#0B0D18) + crisp #FFFFFF + bold international vermilion (#FC4C02 / #FF1E00) and optional secondary blush (#F5A3D8) — zero neon green",
+      "structuralSignature": "Diagonal or hard-edge graphic color splits where colossal display numerals or vector marks slice directly across the boundary and invert ink color",
+      "anchorHints": [
+        "dg_strava_01_report.png",
+        "dg_f1_01_brand.png"
+      ],
+      "forbiddenClichés": [
+        "neon-green-on-black",
+        "soft-drop-shadows",
+        "pill-badges"
+      ]
+    },
+    {
+      "id": "industrial-transit-manual",
+      "label": "Industrial & Transit Standards Manual (Southeastern Railway / SAMI / GOV.UK)",
+      "categories": [
+        "brand-guidelines",
+        "presentation-deck",
+        "app-workspace",
+        "hardware-instrument"
+      ],
+      "paletteMood": "Crisp studio white (#FFFFFF) + transit cobalt/cyan (#0096D6 / #003A70) + slate teal (#1D5C63) + signal accent — classic European industrial print clarity",
+      "structuralSignature": "Directional geometric graphic devices (clean rail rules and directional forms), rigorous protective clear-space construction diagrams WITH the actual mark centered inside, clean natural section titles without uppercase mono corner stamp clutter",
+      "anchorHints": [
+        "bsg_southeastern_2017.png",
+        "bsg_sami_2024.png",
+        "bg_govuk_brand_01.png"
+      ],
+      "forbiddenClichés": [
+        "neon-green-on-black",
+        "saas-glass-cards",
+        "purple-hero-glow"
+      ]
+    },
+    {
+      "id": "vivid-chromatic-gallery",
+      "label": "Vivid Chromatic & Playful System (Jacky Winter / Spotify / Mistral)",
+      "categories": [
+        "presentation-deck",
+        "brand-guidelines",
+        "editorial-landing",
+        "full-bleed-poster",
+        "mobile-showcase"
+      ],
+      "paletteMood": "Rich multi-hue flat color blocking (cobalt, marigold, coral, violet, emerald) anchored by crisp black/white typography — expressive yet borderless",
+      "structuralSignature": "Borderless chromatic tile grids, pixel/geometric character marks, asymmetric left-intro + right-gallery spreads without drop shadows or glass cards",
+      "anchorHints": [
+        "dg_jackywinter_01_cover.png",
+        "dg_jackywinter_02_editorial.png",
+        "bg_spotify_brand_01.png",
+        "bg_mistral_brand_01.png"
+      ],
+      "forbiddenClichés": [
+        "monotone-dark-dashboard",
+        "neon-green-on-black",
+        "3-col-icon-boxes"
+      ]
+    },
+    {
+      "id": "corporate-modernist-standards-manual",
+      "label": "Corporate Modernist Standards Manual (IBM 1969-87 / NASA 1975 / British Rail 1965 / Lufthansa 1962)",
+      "categories": [
+        "brand-guidelines",
+        "presentation-deck"
+      ],
+      "paletteMood": "Paper white (#FFFFFF or warm #F4F1EA) + true black ink (#111111) + exactly ONE institutional signature ink (NASA red, IBM blue, Rail Blue, Lufthansa yellow), quarantined to the mark, a border device or a single flat field and never placed beside another saturated hue",
+      "structuralSignature": "Loose-leaf standards-sheet composition: a bold grotesque section title in a narrow left column, body copy in 2-3 columns hung from one shared top line, one monumental mark or specimen per sheet drawn on a visible construction grid (grid unit derived from stroke width), scale ladders of the mark, grid diagrams in hairline red as content, flat elevation application plates (signage, vehicles, stationery), folios in the outside margin",
+      "anchorHints": [
+        "cm_ibm_1987_eight_bar_positive_plate.jpg",
+        "cm_nasa1976_07_worm_red_plate.png",
+        "cm_nasa1976_11_logotype_construction_grid.png",
+        "cm_nasa1976_15_logotype_scale_ladder.png",
+        "cm_nasa1976_40_publication_grid_system.png",
+        "cm_nasa1976_45_signage_system.png"
+      ],
+      "forbiddenClichés": [
+        "retro-pastiche-paper-grain-or-fake-halftone",
+        "saas-glass-cards",
+        "gradient-glow",
+        "rounded-pill-badges",
+        "mono-corner-stamp-slop"
+      ]
+    },
+    {
+      "id": "solid-gestural-pictogram-specimen",
+      "label": "Solid Gestural Pictogram Specimen (Dlanid / Primitive Icons / Tokyo 1964 / Ota running man)",
+      "categories": [
+        "brand-guidelines",
+        "full-bleed-poster"
+      ],
+      "paletteMood": "Pure #000000 glyphs on #FFFFFF or warm paper (#F4F2EE), optionally knocked out of ONE flat color field per discipline (Tokyo 1964 / Mexico 1968), with zero gradients, strokes-as-style or secondary accents",
+      "structuralSignature": "Centered specimen grid of one-fill figure pictograms floating in a 70%+ empty field with equal gutters; each figure built from a few solid parts (free-floating dot head, rounded limbs tapering to points, torso implied by negative-space gaps) and caught at the peak of one action; props at the figure's weight; equal optical mass across poses; labels absent or reduced to tiny numeric indices",
+      "anchorHints": [
+        "pg_primitive8_crate_figures_2026.png",
+        "pg_dlanid_ink_figures_reference.jpg",
+        "pg_pd_olympic_style_and_iso7010_sheet.png",
+        "pg_tokyo1964_programme_pictograms.jpg",
+        "pg_mexico68_wrestling_pictogram.jpg",
+        "pg_modley1938_isotype_chart.jpg"
+      ],
+      "forbiddenClichés": [
+        "modular-illustration-kit-people (Humaaans / unDraw / Open Peeps)",
+        "uniform-stroke-stick-figures",
+        "emoji-faces-on-pictograms",
+        "3d-clay-or-gradient-characters",
+        "icon-in-rounded-card-grid"
+      ]
+    },
+    {
+      "id": "corporate-modernist-advertising",
+      "label": "Corporate Modernist Advertising & Posters (IBM Rand / Ken White, Westinghouse, Olivetti Pintori, Herman Miller Frykholm, Mobil Chermayeff, Swissair GGK)",
+      "categories": [
+        "full-bleed-poster",
+        "brand-guidelines",
+        "editorial-landing"
+      ],
+      "paletteMood": "Two to four flat spot inks with a silkscreen feel on white, black or one saturated field (IBM blue, Mobil red, Herman Miller watermelon red/green); the brand colour shows up as pattern or as a small sign-off, never as a gradient or glossy render",
+      "structuralSignature": "One witty visual idea per sheet (rebus, the logo dismantled into pattern, product parts repeated as texture, food or objects cropped close into flat shapes, numerals as the whole composition), a short headline in one grotesque family, a tiny wordmark sign-off in a corner, product shown cut out on white or as abstract geometry, and a large empty field around the idea",
+      "anchorHints": [
+        "ad_ibm_rand_1981_eye_bee_m.jpg",
+        "ad_ibm_kenwhite_1972_pattern_for_progress.jpg",
+        "ad_ibm_kenwhite_1974_every_man_with_an_idea.jpg",
+        "ad_westinghouse_rand_1974_annual_report.jpg",
+        "ad_hermanmiller_frykholm_1971_picnic.jpg",
+        "ad_olivetti_pintori_lettera22_1951.jpg"
+      ],
+      "forbiddenClichés": [
+        "stock-photo-hero-with-gradient-overlay",
+        "ai-glossy-3d-render",
+        "fake-vintage-paper-texture",
+        "headline-plus-three-feature-cards",
+        "sticker-or-emoji-decoration"
+      ]
+    },
+    {
+      "id": "object-poster-product-hero",
+      "label": "Object Poster / Product as Hero (Bernhard Sachplakat, Swiss object posters, Pintori, Kamekura Nikon, Vignelli Knoll, IBM product posters)",
+      "categories": [
+        "full-bleed-poster",
+        "editorial-landing",
+        "brand-guidelines"
+      ],
+      "paletteMood": "One flat saturated field (khaki, black, orange, teal, violet, blue) with the product drawn in 2-4 flat inks or shown as a hyperreal close-up; the brand name is the only text and often the second-largest shape",
+      "structuralSignature": "A single product, larger than life, centred or set on a diagonal on a flat field; heavy custom wordmark and no slogan (or one word); alternatively the product reduced to one signature part, its output or its name repeated (paper tape, a pen nib, 'SP', 'S/390'); tall portrait proportion around 128 x 90; tiny designer monogram",
+      "anchorHints": [
+        "op_bernhard_stiller_1908.jpg",
+        "op_bernhard_bosch_1914.jpg",
+        "op_stoecklin_gaba_1927.jpg",
+        "op_kamekura_nikon_sp_1957.jpg",
+        "op_pintori_olivetti_summa15.jpg",
+        "ad_ibm_rand_1990_s390_poster.jpg"
+      ],
+      "forbiddenClichés": [
+        "lifestyle-stock-photo-with-floating-product",
+        "feature-bullet-list-poster",
+        "glossy-3d-product-render-with-glow",
+        "multi-product-catalog-grid",
+        "slogan-paragraph-over-image"
+      ]
+    }
+  ]
+}
