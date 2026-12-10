@@ -4394,11 +4394,23 @@ async function cmdAuditDom() {
         }
       }
 
+      const fixedOverlayOwner = (el) => {
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+          const pos = win.getComputedStyle(cur).position;
+          if ((pos === 'fixed' || pos === 'sticky') && cur.matches('header, nav, .site-header, .top, .mobile-tabbar, .bottom-nav')) {
+            return cur;
+          }
+          cur = cur.parentElement;
+        }
+        return null;
+      };
       const collisions = [];
       for (let i = 0; i < textBoxes.length; i++) {
         for (let j = i + 1; j < textBoxes.length; j++) {
           const a = textBoxes[i], b = textBoxes[j];
           if (a.el && b.el && (a.el.contains(b.el) || b.el.contains(a.el))) continue;
+          if (a.el && b.el && fixedOverlayOwner(a.el) !== fixedOverlayOwner(b.el)) continue;
           const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
           const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
           const inter = ix * iy;

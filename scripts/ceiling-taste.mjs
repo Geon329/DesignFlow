@@ -4,6 +4,8 @@
  *
  * Combines a Visual-First Ceiling Aesthetic Engine with OpenGestalt's
  * deterministic Chrome CDP Engineering Floor Gate:
+ *   --ux-blueprint    Partition features L1->L2->L3 [--mode greenfield|brownfield]
+ *   --audit-ux        CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
  *   --harvest         Harvest real S-tier references onto a Recognition Board
  *   --decompile       Extract spatial skeleton, Mood C color share & craft rules
  *   --keyframe-board  Score visual keyframes against blueprint + emit 10% ruler grids
@@ -12,13 +14,16 @@
  *   --install-skill   Install SKILL.md + scripts cleanly (Windows-safe copyDirSafeSync)
  */
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const argv = process.argv.slice(2);
 
@@ -193,6 +198,129 @@ function runChromeScreenshotFromHtml(htmlContent, outPng, { width = 1440, height
     return absOut;
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function runChromeDumpDomFromUrlAsync(targetUrl, { timeoutMs = 30000, windowSize = '1440,900', virtualTimeMs = 2800 } = {}) {
+  const browser = findBrowser();
+  const args = [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    `--window-size=${windowSize}`,
+    `--virtual-time-budget=${virtualTimeMs}`,
+    '--dump-dom',
+    targetUrl,
+  ];
+  const { stdout } = await execFileAsync(browser, args, {
+    encoding: 'utf8',
+    timeout: timeoutMs,
+    maxBuffer: 25 * 1024 * 1024,
+  });
+  return stdout || '';
+}
+
+async function runChromeScreenshotFromUrlAsync(targetUrl, outPng, { width = 1440, height = 900, virtualTimeMs = 2400, timeoutMs = 30000 } = {}) {
+  const browser = findBrowser();
+  const absOut = path.resolve(outPng);
+  ensureDir(path.dirname(absOut));
+  const args = [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-sandbox',
+    '--hide-scrollbars',
+    `--window-size=${width},${height}`,
+    `--virtual-time-budget=${virtualTimeMs}`,
+    `--screenshot=${absOut}`,
+    targetUrl,
+  ];
+  await execFileAsync(browser, args, { encoding: 'utf8', timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024 });
+  if (!fs.existsSync(absOut)) throw new Error(`Screenshot failed for ${targetUrl}`);
+  return absOut;
+}
+
+const STATIC_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+async function withStaticServer(targetArg, fn, { injectMap = {}, htmlTransformer = null } = {}) {
+  if (/^https?:\/\//i.test(targetArg)) {
+    return await fn(targetArg, { isRemote: true, baseUrl: targetArg });
+  }
+  let abs = path.resolve(targetArg);
+  if (!fs.existsSync(abs)) throw new Error(`Target not found: ${targetArg}`);
+  let rootDir = abs;
+  let entryRel = 'index.html';
+  if (fs.statSync(abs).isFile()) {
+    rootDir = path.dirname(abs);
+    entryRel = path.basename(abs);
+  } else if (!fs.existsSync(path.join(rootDir, entryRel))) {
+    const first = fs.readdirSync(rootDir).find((f) => /\.html?$/i.test(f));
+    if (first) entryRel = first;
+  }
+  const normalizedRoot = path.resolve(rootDir);
+
+  const server = http.createServer((req, res) => {
+    try {
+      const rawUrl = req.url || '/';
+      const reqPath = decodeURIComponent(rawUrl.split('?')[0]);
+      if (Object.prototype.hasOwnProperty.call(injectMap, reqPath)) {
+        const mime = STATIC_MIME[path.extname(reqPath).toLowerCase()] || 'text/html; charset=utf-8';
+        res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' });
+        res.end(injectMap[reqPath]());
+        return;
+      }
+      const cleanRel = reqPath === '/' ? entryRel : reqPath.replace(/^\/+/, '');
+      const full = path.resolve(normalizedRoot, cleanRel);
+      if (full !== normalizedRoot && !full.startsWith(normalizedRoot + path.sep)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+      if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(full).toLowerCase();
+      if (htmlTransformer && (ext === '.html' || ext === '.htm')) {
+        const originalHtml = fs.readFileSync(full, 'utf8');
+        const transformed = htmlTransformer(rawUrl, originalHtml);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(transformed);
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': STATIC_MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      fs.createReadStream(full).pipe(res);
+    } catch {
+      res.writeHead(500);
+      res.end('Server error');
+    }
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  const entryUrl = `${baseUrl}/${encodeURI(entryRel)}`;
+  try {
+    return await fn(entryUrl, { isRemote: false, baseUrl, rootDir: normalizedRoot, entryPath: path.join(normalizedRoot, entryRel) });
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
   }
 }
 
@@ -1470,10 +1598,11 @@ function runEngine(cliPath, args) {
 
 async function cmdFloorGate() {
   const targetDirArg = getFlag('--target-dir');
-  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--motion] [--strict]');
+  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--profile editorial-showcase|product-ui] [--motion] [--strict]');
   const targetDir = path.resolve(targetDirArg);
   if (!fs.existsSync(targetDir)) throw new Error(`Target dir not found: ${targetDir}`);
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage4-floor')));
+  const floorProfile = getFlag('--profile', 'editorial-showcase');
   const runMotion = hasFlag('--motion');
   const strict = hasFlag('--strict');
   ensureDir(outDir);
@@ -1481,7 +1610,7 @@ async function cmdFloorGate() {
   const gestaltCli = findOpenGestaltCli();
 
   // 1. Static Code Hygiene
-  const checkRes = runEngine(gestaltCli, ['--check-code', targetDir, '--profile', 'editorial-showcase']);
+  const checkRes = runEngine(gestaltCli, ['--check-code', targetDir, '--profile', floorProfile]);
   const codeCheckPass = checkRes.status === 0;
 
   // 2. Multi-View Headless Render (1280/1440 Desktop + 390x844 Mobile)
@@ -1506,7 +1635,7 @@ async function cmdFloorGate() {
     '--slop-gate',
     rendersDir,
     '--profile',
-    'editorial-showcase',
+    floorProfile,
     '--out',
     slopJsonPath,
     '--out-sheet',
@@ -1976,8 +2105,674 @@ async function cmdAuditScroll() {
 }
 
 // ---------------------------------------------------------------------------
-// 6. --install-skill: Cross-Harness Skill Installer (Windows-safe copyDirSafeSync)
+// 5d. --ux-blueprint: v0.4.0 Cognitive Budget & Progressive Disclosure Partitioner
 // ---------------------------------------------------------------------------
+
+function parseUxFeatureList(rawArg) {
+  if (!rawArg) return [];
+  const trimmed = String(rawArg).trim();
+  const maybePath = path.resolve(trimmed);
+  if (fs.existsSync(maybePath) && fs.statSync(maybePath).isFile()) {
+    const parsed = JSON.parse(fs.readFileSync(maybePath, 'utf8'));
+    if (Array.isArray(parsed)) return parsed.map((x) => String(x).trim()).filter(Boolean);
+    if (Array.isArray(parsed?.features)) return parsed.features.map((x) => String(x).trim()).filter(Boolean);
+  }
+  return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+function classifyUxFeatures(features, profile, intent, mode = 'greenfield') {
+  const isFunnel = profile === 'narrative-funnel';
+  const isBrownfield = mode === 'brownfield';
+  const l1MaxCta = 1;
+  const l2MaxChunks = isFunnel ? 3 : 4;
+  const maxNavItems = 5;
+
+  const l1Candidates = [];
+  const l2Candidates = [];
+  const l3Deferred = [];
+
+  const deferRegex = /((데이터\s*표|종목\s*표|목록\s*표|테이블|table)|전체\s*내역|거래\s*내역|csv|엑셀|내보내기|가져오기|설정|settings|필터|filter|고급|검색|search|상세|detail|패널|drawer|모달|dialog|입력|폼|form|등록|추가|수정|삭제|3d|관계도|히스토리|history|로그|log|약관|비교|compare)/i;
+  const heroRegex = /(순자산|총\s*자산|핵심|요약|헤드라인|hero|kpi|적합|매출|가치|전환|cta|예약|추가|기록|시작)/i;
+
+  for (const feat of features) {
+    if (deferRegex.test(feat)) {
+      let targetSurface = 'drawer';
+      if (/(입력|폼|form|등록|추가|수정|비교|compare|dialog|모달)/i.test(feat)) targetSurface = 'dialog';
+      else if (/(고급|부가|수수료|메모|옵션|약관|상세\s*설명)/i.test(feat)) targetSurface = 'details';
+      else if (/(설정|settings|가져오기|csv|전체\s*내역|히스토리|로그|3d|접속|뉴스)/i.test(feat)) targetSurface = 'subview';
+      l3Deferred.push({ feature: feat, disclosure: targetSurface, reason: 'On-demand detail deferred out of initial viewport' });
+    } else if (heroRegex.test(feat) && l1Candidates.length < 2) {
+      l1Candidates.push(feat);
+    } else if (l2Candidates.length < l2MaxChunks) {
+      l2Candidates.push(feat);
+    } else {
+      l3Deferred.push({ feature: feat, disclosure: 'drawer', reason: `Exceeds L2 chunk budget (${l2MaxChunks})` });
+    }
+  }
+
+  const primarySignal = l1Candidates[0] || features[0] || intent || 'Primary decision signal';
+  const primaryAction = features.find((f) => /(추가|기록|비교|시작|예약|submit|create|add)/i.test(f)) || (isFunnel ? 'Primary Conversion CTA' : 'Primary Action CTA');
+
+  const bannedSlop = [
+    'DUPLICATE_KPI_ECHO',
+    'MANUAL_FILTER_APPLY_BUTTON',
+    'MOBILE_BOTTOM_TAB_OVERLOAD_GT_5',
+    'ABOVE_FOLD_FORM_DUMP_GT_4',
+    'COMPETING_PRIMARY_CTAS',
+  ];
+  if (isBrownfield) {
+    bannedSlop.push('VISUAL_THEME_REWRITE', 'ROOT_CSS_TOKEN_MUTATION', 'NEW_INLINE_STYLE_UNDER_STRICT_CSP');
+  }
+
+  const designLock = isBrownfield
+    ? {
+        enabled: true,
+        preserveVisualTokens: true,
+        skipVisualKeyframes: true,
+        forbidThemeSwap: true,
+        forbidNewInlineStylesOnCleanBaseline: true,
+        rules: [
+          'Freeze 100% existing :root CSS custom properties, typography, and surface colors',
+          'Skip Stage 0-3 visual keyframe generation; refactor L1->L2->L3 hierarchy & disclosure only',
+          'Verify zero visual drift via --audit-ux --baseline <originalTarget> --strict',
+        ],
+      }
+    : { enabled: false };
+
+  return {
+    schemaVersion: 'designflow-ux-blueprint-v1',
+    profile,
+    mode,
+    intent: intent || `${profile} experience`,
+    designLock,
+    cognitiveBudgets: {
+      viewportQuestionMax: 1,
+      primaryCtaMax: l1MaxCta,
+      l2ChunksMax: l2MaxChunks,
+      topNavMax: maxNavItems,
+      mobileBottomTabsMax: 5,
+      aboveFoldInputsMax: 4,
+      overviewTableRowsMax: 8,
+    },
+    tiers: {
+      L1_Surface: {
+        dwellTarget: '0.5s glance',
+        primarySignal,
+        primaryAction,
+        secondaryCandidates: l1Candidates.slice(1),
+      },
+      L2_Context: {
+        dwellTarget: '3s scan',
+        chunks: l2Candidates.slice(0, l2MaxChunks),
+        instantFiltersOnly: true,
+      },
+      L3_Deferred: {
+        dwellTarget: 'on-demand',
+        items: l3Deferred,
+      },
+    },
+    requiredStates: ['Empty', 'Loading', 'Error', 'Undo/Feedback', 'Reduced-Motion'],
+    bannedSlop,
+  };
+}
+
+async function cmdUxBlueprint() {
+  const profile = getFlag('--profile', 'task-tool');
+  const rawMode = getFlag('--mode', hasFlag('--preserve-design') ? 'brownfield' : 'greenfield');
+  const mode = rawMode === 'brownfield' ? 'brownfield' : 'greenfield';
+  const intent = getFlag('--intent', 'Focused operational workspace');
+  const featuresRaw = getFlag('--features', '');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'ux-blueprint')));
+  ensureDir(outDir);
+
+  const features = parseUxFeatureList(featuresRaw);
+  if (!features.length) {
+    throw new Error('Usage: --ux-blueprint --features <csvOrJsonFile> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <outDir>');
+  }
+
+  const bp = classifyUxFeatures(features, profile, intent, mode);
+  const jsonPath = path.join(outDir, 'ux-blueprint.json');
+  fs.writeFileSync(jsonPath, JSON.stringify(bp, null, 2), 'utf8');
+
+  const boardPath = path.join(outDir, 'ux-blueprint-board.png');
+  const l3Html = bp.tiers.L3_Deferred.items
+    .map((x) => `<li><span class="badge">${escapeHtml(x.disclosure)}</span><span>${escapeHtml(x.feature)}</span></li>`)
+    .join('') || '<li class="muted">None</li>';
+  const l2Html = bp.tiers.L2_Context.chunks
+    .map((c, i) => `<li><span class="idx">0${i + 1}</span><span>${escapeHtml(c)}</span></li>`)
+    .join('') || '<li class="muted">None</li>';
+
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 36px; background:#0D1017; color:#F3F4F6; font-family:-apple-system, "Segoe UI", sans-serif; }
+    .top { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #262C38; padding-bottom:14px; margin-bottom:24px; }
+    .tag { font-size:12px; letter-spacing:0.08em; color:#6EE7B7; font-weight:600; text-transform:uppercase; }
+    h1 { margin:6px 0 0; font-size:24px; letter-spacing:-0.02em; }
+    .budget { display:flex; gap:10px; font-size:12px; color:#9CA3AF; }
+    .budget span { background:#161B24; border:1px solid #283040; padding:5px 10px; border-radius:6px; }
+    .cols { display:grid; grid-template-columns:1fr 1.1fr 1.3fr; gap:18px; }
+    .col { background:#141821; border:1px solid #262C38; border-radius:10px; padding:20px; }
+    .col h2 { margin:0 0 6px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+    .sub { font-size:12px; color:#9CA3AF; margin-bottom:16px; }
+    .hero-box { background:#1A2230; border:1px solid #2E7D5B; border-radius:8px; padding:14px; margin-bottom:12px; }
+    .lbl { font-size:11px; color:#9CA3AF; margin-bottom:4px; }
+    .val { font-size:16px; font-weight:600; color:#F9FAFB; }
+    ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+    li { display:flex; align-items:center; gap:10px; background:#1A1F2B; border:1px solid #272E3D; border-radius:7px; padding:9px 12px; font-size:13px; }
+    .idx { font-family:Consolas, monospace; font-size:11px; color:#6EE7B7; }
+    .badge { font-family:Consolas, monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#232A38; color:#FCD34D; text-transform:uppercase; flex:0 0 auto; }
+    .foot { margin-top:20px; display:flex; justify-content:space-between; font-size:12px; color:#9CA3AF; border-top:1px solid #262C38; padding-top:12px; }
+  </style></head><body>
+    <div class="top">
+      <div><div class="tag">DesignFlow v0.4.0 · UX Progressive Disclosure Blueprint (${escapeHtml(bp.profile)})</div><h1>${escapeHtml(bp.intent)}</h1></div>
+      <div class="budget">
+        <span>Mode: ${bp.mode === 'brownfield' ? 'BROWNFIELD (100% Design Lock)' : 'GREENFIELD'}</span>
+        <span>Max CTA: ${bp.cognitiveBudgets.primaryCtaMax}</span>
+        <span>Max L2 Chunks: ${bp.cognitiveBudgets.l2ChunksMax}</span>
+        <span>Max Nav: ${bp.cognitiveBudgets.topNavMax}</span>
+        <span>Max Raw Inputs: ${bp.cognitiveBudgets.aboveFoldInputsMax}</span>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="col">
+        <h2>L1 · Surface <span>0.5s</span></h2>
+        <div class="sub">한눈에 읽히는 단 1개의 판단 지표와 1개의 주 행동</div>
+        <div class="hero-box"><div class="lbl">PRIMARY SIGNAL</div><div class="val">${escapeHtml(bp.tiers.L1_Surface.primarySignal)}</div></div>
+        <div class="hero-box" style="border-color:#3B82F6"><div class="lbl">PRIMARY ACTION (MAX 1)</div><div class="val">${escapeHtml(bp.tiers.L1_Surface.primaryAction)}</div></div>
+      </div>
+      <div class="col">
+        <h2>L2 · Context <span>3s</span></h2>
+        <div class="sub">의사결정을 돕는 요약 청크 (즉시 필터 · 수동 적용 버튼 금지)</div>
+        <ul>${l2Html}</ul>
+      </div>
+      <div class="col">
+        <h2>L3 · Deferred <span>On-Demand</span></h2>
+        <div class="sub">첫 화면에서 과감히 덜어낸 상세 표·폼·설정</div>
+        <ul>${l3Html}</ul>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Required States: ${bp.requiredStates.join(' · ')}</span>
+      <span>Banned Slop: ${bp.bannedSlop.join(' · ')}</span>
+    </div>
+  </body></html>`;
+
+  runChromeScreenshotFromHtml(html, boardPath, { width: 1440, height: 760, virtualTimeMs: 1400 });
+  const result = { schemaVersion: bp.schemaVersion, jsonPath, boardPath, blueprint: bp };
+  console.log(`[UX-BLUEPRINT] L1=1+1 | L2=${bp.tiers.L2_Context.chunks.length}/${bp.cognitiveBudgets.l2ChunksMax} | L3=${bp.tiers.L3_Deferred.items.length} deferred -> ${boardPath}`);
+  console.log(JSON.stringify(result, null, 2));
+}
+
+// ---------------------------------------------------------------------------
+// 5e. --audit-ux: v0.4.0 Headless Chrome CDP Cognitive Load & Flow Audit
+// ---------------------------------------------------------------------------
+
+async function cmdAuditUx() {
+  const targetArg = getFlag('--target');
+  if (!targetArg) throw new Error('Usage: --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--out <dir>] [--strict]');
+  const baselineArg = getFlag('--baseline', null);
+  const profile = getFlag('--profile', 'task-tool');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'ux-audit')));
+  ensureDir(outDir);
+
+  const probeJsCode = `
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const vw = window.innerWidth || 1440;
+        const vh = window.innerHeight || 900;
+        const isVisible = (el) => {
+          if (!el) return false;
+          if (el.closest('[hidden], dialog:not([open]), details:not([open]) > :not(summary)')) return false;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 1 && r.height > 1;
+        };
+        const parseRgbTriplet = (cssColor) => {
+          const m = (cssColor || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
+          if (!m) return null;
+          const a = m[4] === undefined ? 1 : Number(m[4]);
+          if (a < 0.05) return null;
+          return [Number(m[1]), Number(m[2]), Number(m[3])];
+        };
+        const rgbSaturation = (cssColor) => {
+          const m = (cssColor || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
+          if (!m) return { sat: 0, alpha: 0, lum: 1 };
+          const r = Number(m[1]) / 255, g = Number(m[2]) / 255, b = Number(m[3]) / 255;
+          const alpha = m[4] === undefined ? 1 : Number(m[4]);
+          const max = Math.max(r, g, b), min = Math.min(r, g, b);
+          const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const sat = max === 0 ? 0 : (max - min) / max;
+          return { sat, alpha, lum };
+        };
+
+        // 1. Top Nav Count
+        const topNavSet = new Set();
+        document.querySelectorAll('header nav a, header nav button, header [role="tab"], .top .tabs .tab, .pill-nav a, .util-nav a').forEach((el) => {
+          if (!isVisible(el)) return;
+          const label = (el.textContent || '').trim();
+          if (label) topNavSet.add(el);
+        });
+        const topNavCount = topNavSet.size;
+
+        // 2. Mobile Bottom Tab Count
+        const mobileTabSet = new Set();
+        document.querySelectorAll('nav.mobile-tabbar a, nav.mobile-tabbar button, .mobile-tabbar a, .mobile-tabbar button, nav.bottom-nav a, nav.bottom-nav button, .bottom-nav a, .bottom-nav button').forEach((el) => {
+          if (isVisible(el)) mobileTabSet.add(el);
+        });
+        const mobileBottomTabCount = mobileTabSet.size;
+
+        // 3. Primary CTAs & Redundant Filter Apply Button above the fold
+        const primaryCtas = [];
+        let redundantFilterApplyBtn = false;
+        const hasChips = Array.from(document.querySelectorAll('.chip, [data-filter], [role="group"] button, .seg-btn')).some(isVisible);
+        document.querySelectorAll('button, a.button, a.btn, [role="button"]').forEach((el) => {
+          if (!isVisible(el) || el.closest('header, nav, .top, .tabs, .mobile-tabbar')) return;
+          const r = el.getBoundingClientRect();
+          if (r.top < 0 || r.top > vh) return;
+          const txt = (el.textContent || '').trim();
+          if (/필터\\s*적용|apply\\s*filter/i.test(txt) && hasChips) {
+            redundantFilterApplyBtn = true;
+          }
+          const cs = getComputedStyle(el);
+          const bg = rgbSaturation(cs.backgroundColor);
+          const fg = rgbSaturation(cs.color);
+          const isFilledPrimary = bg.alpha > 0.75 && (bg.sat > 0.22 || (bg.lum < 0.16 && fg.lum > 0.8));
+          if (isFilledPrimary) primaryCtas.push(txt.slice(0, 28) || el.tagName);
+        });
+
+        // 4. Duplicate KPI Echo Detection above the fold (y < 860)
+        const kpiValueCounts = new Map();
+        const kpiFontSizes = [];
+        const statCardSizes = [];
+        document.querySelectorAll('.stat-value, .num, #totals strong, .donut-center strong, [data-kpi], .hero-kpi').forEach((el) => {
+          if (!isVisible(el)) return;
+          const r = el.getBoundingClientRect();
+          if (r.top < 0 || r.top > 860) return;
+          const cs = getComputedStyle(el);
+          const fsPx = parseFloat(cs.fontSize) || 14;
+          kpiFontSizes.push(fsPx);
+          if (el.matches('.stat .stat-value, .stat-value, .card .num, .trend-tile strong, .kpi-value')) {
+            statCardSizes.push(fsPx);
+          }
+          const txt = (el.textContent || '').trim();
+          const digits = txt.replace(/[^0-9.]/g, '');
+          if (digits.length >= 3 && !/^20\\d{2}$/.test(digits)) {
+            kpiValueCounts.set(digits, (kpiValueCounts.get(digits) || 0) + 1);
+          }
+        });
+        const duplicateKpiValues = Array.from(kpiValueCounts.entries()).filter(([, cnt]) => cnt >= 2).map(([v]) => v);
+        const duplicateKpiEchoCount = duplicateKpiValues.length;
+        const maxStatSize = statCardSizes.length ? Math.max(...statCardSizes) : 0;
+        const flatStatCards = statCardSizes.length >= 4 && statCardSizes.every((s) => Math.abs(s - maxStatSize) < 2) && maxStatSize < 34;
+
+        // 5. Above-the-fold Interactive Count & Raw Inputs
+        let aboveFoldInteractiveCount = 0;
+        let visibleRawInputCount = 0;
+        document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"]').forEach((el) => {
+          if (!isVisible(el)) return;
+          const r = el.getBoundingClientRect();
+          const cy = (r.top + r.bottom) * 0.5;
+          if (cy >= 0 && cy <= vh) {
+            aboveFoldInteractiveCount++;
+            if (el.matches('input:not([type="hidden"]):not([type="search"]):not([type="checkbox"]):not([type="radio"]), select, textarea') && !el.closest('dialog')) {
+              visibleRawInputCount++;
+            }
+          }
+        });
+
+        // 6. L3 Overview Table Row Dump
+        const l3TableRowDumpCount = Array.from(document.querySelectorAll('tbody tr')).filter((tr) => isVisible(tr)).length;
+        const overviewBlockCount = Array.from(document.querySelectorAll('section, .panel, .card, .stats')).filter((el) => isVisible(el) && el.getBoundingClientRect().top < vh).length;
+
+        // 7. Visual Hierarchy Ratio & Progressive Disclosure Hooks
+        const bodyFontSize = parseFloat(getComputedStyle(document.body).fontSize) || 15;
+        let maxL1FontSize = 0;
+        document.querySelectorAll('h1, .hero-kpi, .stat-hero .stat-value, [data-kpi="primary"]').forEach((el) => {
+          if (!isVisible(el)) return;
+          const f = parseFloat(getComputedStyle(el).fontSize) || 0;
+          if (f > maxL1FontSize) maxL1FontSize = f;
+        });
+        if (!maxL1FontSize) maxL1FontSize = maxStatSize || bodyFontSize;
+        const hierarchyRatio = Number((maxL1FontSize / Math.max(10, bodyFontSize)).toFixed(2));
+        const disclosureHookCount = document.querySelectorAll('dialog, details, [data-drawer], [aria-expanded], [role="dialog"], [data-drilldown]').length;
+        const overflowX = Math.max(0, Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth));
+
+        // 8. Design-System Fingerprint (Brownfield 100% Design Lock)
+        const rootStyle = getComputedStyle(document.documentElement);
+        const bodyStyle = getComputedStyle(document.body);
+        const bodyBg = parseRgbTriplet(bodyStyle.backgroundColor) || parseRgbTriplet(rootStyle.backgroundColor) || [255, 255, 255];
+        const bodyColor = parseRgbTriplet(bodyStyle.color) || [0, 0, 0];
+        const primaryFont = ((bodyStyle.fontFamily || '').split(',')[0] || '').replace(/['"]/g, '').trim().toLowerCase();
+        const varNames = new Set();
+        const collectVarsFromRules = (rules, inDarkMedia) => {
+          if (!rules) return;
+          for (const rule of Array.from(rules)) {
+            if (rule.type === 1) {
+              if (inDarkMedia) continue;
+              const sel = (rule.selectorText || '').trim();
+              if (/(^|,)\\s*(:root|html)\\b/i.test(sel)) {
+                for (const prop of Array.from(rule.style)) {
+                  if (prop && prop.startsWith('--')) varNames.add(prop);
+                }
+              }
+            } else if (rule.type === 4) {
+              const cond = (rule.conditionText || (rule.media && rule.media.mediaText) || '').toLowerCase();
+              const dark = inDarkMedia || (cond.includes('prefers-color-scheme') && cond.includes('dark'));
+              try { collectVarsFromRules(rule.cssRules, dark); } catch {}
+            } else if (rule.cssRules) {
+              try { collectVarsFromRules(rule.cssRules, inDarkMedia); } catch {}
+            }
+          }
+        };
+        for (const sheet of Array.from(document.styleSheets || [])) {
+          try { collectVarsFromRules(sheet.cssRules, false); } catch {}
+        }
+        const rootCssVars = {};
+        Array.from(varNames).sort().slice(0, 200).forEach((name) => {
+          rootCssVars[name] = (rootStyle.getPropertyValue(name) || '').trim();
+        });
+        const inlineStyleCount = Array.from(document.body.querySelectorAll('[style]')).filter(
+          (el) => el.id !== 'designflow-ux-probe' && el.id !== 'designflow-ux-json'
+        ).length;
+        const cspMeta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+        const cspText = ((cspMeta && cspMeta.getAttribute('content')) || '').toLowerCase();
+        const strictStyleCsp = /style-src[^;]*'self'/.test(cspText) && !/style-src[^;]*'unsafe-inline'/.test(cspText);
+
+        const pre = document.createElement('pre');
+        pre.id = 'designflow-ux-json';
+        pre.textContent = JSON.stringify({
+          viewport: vw + 'x' + vh,
+          topNavCount,
+          mobileBottomTabCount,
+          primaryCtaCount: primaryCtas.length,
+          primaryCtas,
+          redundantFilterApplyBtn,
+          duplicateKpiEchoCount,
+          duplicateKpiValues,
+          flatStatCards,
+          aboveFoldInteractiveCount,
+          visibleRawInputCount,
+          l3TableRowDumpCount,
+          overviewBlockCount,
+          hierarchyRatio,
+          disclosureHookCount,
+          overflowX,
+          designFingerprint: {
+            bodyBg,
+            bodyColor,
+            primaryFont,
+            rootCssVars,
+            inlineStyleCount,
+            strictStyleCsp,
+          },
+        });
+        document.body.appendChild(pre);
+      }, 950);
+    });
+  `;
+
+  const desktopPng = path.join(outDir, 'desktop-ux.png');
+  const mobilePng = path.join(outDir, 'mobile-ux.png');
+  const probeScriptTag = '<script id="designflow-ux-probe" src="/__designflow_ux_probe.js"></script>';
+
+  const probeUxTarget = async (subject, { captureScreenshots = false } = {}) => {
+    return await withStaticServer(subject, async (entryUrl, info) => {
+      if (captureScreenshots) {
+        await runChromeScreenshotFromUrlAsync(entryUrl, desktopPng, { width: 1440, height: 900, virtualTimeMs: 2800 });
+        await runChromeScreenshotFromUrlAsync(entryUrl, mobilePng, { width: 390, height: 844, virtualTimeMs: 2600 });
+      }
+
+      const probeUrl = info.isRemote
+        ? entryUrl
+        : `${entryUrl}${entryUrl.includes('?') ? '&' : '?'}__designflow_ux_probe=1`;
+
+      const desktopDom = await runChromeDumpDomFromUrlAsync(probeUrl, { windowSize: '1440,900', virtualTimeMs: 3200 });
+      const dm = desktopDom.match(/<pre id="designflow-ux-json">([\s\S]*?)<\/pre>/);
+      if (!dm || !dm[1]) throw new Error(`UX desktop DOM telemetry probe failed for ${subject}.`);
+      const desktopStats = JSON.parse(decodeHtmlEntities(dm[1]));
+
+      let mobileStats = { mobileBottomTabCount: 0, overflowX: 0 };
+      if (captureScreenshots) {
+        const mobileDom = await runChromeDumpDomFromUrlAsync(probeUrl, { windowSize: '390,844', virtualTimeMs: 3000 });
+        const mm = mobileDom.match(/<pre id="designflow-ux-json">([\s\S]*?)<\/pre>/);
+        if (mm && mm[1]) mobileStats = JSON.parse(decodeHtmlEntities(mm[1]));
+      }
+
+      return { desktop: desktopStats, mobile: mobileStats };
+    }, {
+      injectMap: {
+        '/__designflow_ux_probe.js': () => probeJsCode,
+      },
+      htmlTransformer: (rawUrl, htmlContent) => {
+        if (!rawUrl.includes('__designflow_ux_probe=1')) return htmlContent;
+        return htmlContent.includes('</body>')
+          ? htmlContent.replace('</body>', `${probeScriptTag}</body>`)
+          : `${htmlContent}${probeScriptTag}`;
+      },
+    });
+  };
+
+  const { desktop, mobile } = await probeUxTarget(targetArg, { captureScreenshots: true });
+  const baselineProbe = baselineArg ? await probeUxTarget(baselineArg, { captureScreenshots: false }) : null;
+
+  const isFunnel = profile === 'narrative-funnel';
+  const maxInteractiveBudget = isFunnel ? 12 : 22;
+  const violations = [];
+  const criticalViolations = [];
+  let deductions = 0;
+
+  const addViolation = (code, penalty, detail, isCritical = false) => {
+    deductions += penalty;
+    const item = { code, penalty, detail, severity: isCritical ? 'critical' : 'warning' };
+    violations.push(item);
+    if (isCritical) criticalViolations.push(item);
+  };
+
+  if (desktop.topNavCount >= 9) {
+    addViolation('TOP_NAV_OVERLOAD', 20, `topNavCount=${desktop.topNavCount} (>=9 exceeds <=6 budget)`, true);
+  } else if (desktop.topNavCount > 6) {
+    addViolation('TOP_NAV_CROWDED', 12, `topNavCount=${desktop.topNavCount} (exceeds <=6 budget)`, false);
+  }
+
+  if (mobile.mobileBottomTabCount > 5) {
+    addViolation('MOBILE_TAB_OVERLOAD', 15, `mobileBottomTabCount=${mobile.mobileBottomTabCount} (exceeds <=5 mobile budget)`, true);
+  }
+
+  if (desktop.redundantFilterApplyBtn) {
+    addViolation('MANUAL_FILTER_APPLY_FRICTION', 10, 'Manual "필터 적용" button detected alongside filter chips', false);
+  }
+
+  if (desktop.primaryCtaCount >= 3) {
+    addViolation('CTA_COLLISION', 15, `primaryCtaCount=${desktop.primaryCtaCount} competing filled CTAs above the fold`, true);
+  } else if (profile === 'task-tool' && desktop.primaryCtaCount === 0) {
+    addViolation('MISSING_PRIMARY_CTA', 8, 'Zero clear primary CTA above the fold (primaryCtaCount=0)', false);
+  }
+
+  if (desktop.duplicateKpiEchoCount > 0) {
+    addViolation('KPI_ECHO_DILUTION', Math.min(20, desktop.duplicateKpiEchoCount * 8), `Duplicated KPI figures in first viewport: ${desktop.duplicateKpiValues.join(', ')}`, false);
+  }
+
+  if (desktop.aboveFoldInteractiveCount > maxInteractiveBudget) {
+    addViolation('ABOVE_FOLD_INTERACTIVE_OVERLOAD', 12, `aboveFoldInteractiveCount=${desktop.aboveFoldInteractiveCount} (> ${maxInteractiveBudget})`, false);
+  }
+
+  if (desktop.visibleRawInputCount > 4) {
+    addViolation('FORM_FIELD_DUMP', 15, `visibleRawInputCount=${desktop.visibleRawInputCount} (>4 exposed outside modal)`, true);
+  }
+
+  if (desktop.l3TableRowDumpCount > 8 && desktop.overviewBlockCount >= 3) {
+    addViolation('L3_OVERVIEW_TABLE_DUMP', 12, `l3TableRowDumpCount=${desktop.l3TableRowDumpCount} raw rows exposed alongside ${desktop.overviewBlockCount} summary blocks`, false);
+  }
+
+  if (desktop.hierarchyRatio < 1.6) {
+    addViolation('WEAK_TYPOGRAPHIC_HIERARCHY', 10, `hierarchyRatio=${desktop.hierarchyRatio} (< 1.6x)`, false);
+  }
+
+  if (desktop.flatStatCards) {
+    addViolation('FLAT_KPI_HIERARCHY', 8, '4+ equal-sized stat cards share flat hierarchy with no L1 focal anchor', false);
+  }
+
+  if (profile === 'task-tool' && desktop.disclosureHookCount === 0) {
+    addViolation('NO_PROGRESSIVE_DISCLOSURE', 10, 'Zero progressive disclosure hooks (<dialog>, <details>, drawer, drilldown) found', false);
+  }
+
+  if (desktop.overflowX > 0 || (mobile.overflowX || 0) > 0) {
+    addViolation('HORIZONTAL_OVERFLOW', 10, `desktopOverflowX=${desktop.overflowX}px, mobileOverflowX=${mobile.overflowX || 0}px`, false);
+  }
+
+  let designPreservation = { enabled: false };
+  if (baselineProbe && baselineProbe.desktop && baselineProbe.desktop.designFingerprint && desktop.designFingerprint) {
+    const baseFp = baselineProbe.desktop.designFingerprint;
+    const curFp = desktop.designFingerprint;
+    const bgDeltaRgb = Number(
+      Math.hypot(
+        baseFp.bodyBg[0] - curFp.bodyBg[0],
+        baseFp.bodyBg[1] - curFp.bodyBg[1],
+        baseFp.bodyBg[2] - curFp.bodyBg[2]
+      ).toFixed(1)
+    );
+    const textDeltaRgb = Number(
+      Math.hypot(
+        baseFp.bodyColor[0] - curFp.bodyColor[0],
+        baseFp.bodyColor[1] - curFp.bodyColor[1],
+        baseFp.bodyColor[2] - curFp.bodyColor[2]
+      ).toFixed(1)
+    );
+    const fontMatched = !baseFp.primaryFont || baseFp.primaryFont === curFp.primaryFont;
+    const baseVars = baseFp.rootCssVars || {};
+    const curVars = curFp.rootCssVars || {};
+    const baseKeys = Object.keys(baseVars);
+    const missingTokens = baseKeys.filter((k) => !(k in curVars));
+    const mutatedTokens = baseKeys.filter((k) => (k in curVars) && curVars[k] !== baseVars[k]);
+    const changedTokens = [...missingTokens, ...mutatedTokens];
+    const CORE_TOKEN_RE = /^--(bg|background|surface|paper|canvas|ink|text|fg|color|accent|primary|brand|border|line|font|radius)(-|$)/i;
+    const mutatedCoreTokens = changedTokens.filter((k) => CORE_TOKEN_RE.test(k));
+    const tokenDriftRatio = baseKeys.length ? Number((changedTokens.length / baseKeys.length).toFixed(3)) : 0;
+
+    let designDriftCount = 0;
+    if (bgDeltaRgb > 18) {
+      designDriftCount++;
+      addViolation('DESIGN_DRIFT_BG_COLOR', 25, `Background color drifted by ΔRGB=${bgDeltaRgb} (${baseFp.bodyBg.join(',')} -> ${curFp.bodyBg.join(',')})`, true);
+    }
+    if (!fontMatched) {
+      designDriftCount++;
+      addViolation('DESIGN_DRIFT_FONT_FAMILY', 20, `Primary font changed: "${baseFp.primaryFont}" -> "${curFp.primaryFont}"`, true);
+    }
+    if (textDeltaRgb > 25) {
+      designDriftCount++;
+      addViolation('DESIGN_DRIFT_TEXT_COLOR', 20, `Body text color drifted by ΔRGB=${textDeltaRgb}`, true);
+    }
+    if (mutatedCoreTokens.length > 0 || (baseKeys.length >= 3 && tokenDriftRatio > 0.15)) {
+      designDriftCount++;
+      addViolation('DESIGN_DRIFT_CSS_TOKENS', 25, `:root CSS tokens altered (${changedTokens.slice(0, 6).join(', ')})`, true);
+    }
+    if ((baseFp.inlineStyleCount === 0 || curFp.strictStyleCsp) && curFp.inlineStyleCount > baseFp.inlineStyleCount) {
+      designDriftCount++;
+      addViolation('DESIGN_DRIFT_INLINE_STYLE_CSP', 20, `New inline style="" attributes introduced (${baseFp.inlineStyleCount} -> ${curFp.inlineStyleCount})`, true);
+    }
+
+    designPreservation = {
+      enabled: true,
+      baseline: baselineArg,
+      designLockPass: designDriftCount === 0,
+      bgDeltaRgb,
+      textDeltaRgb,
+      fontMatched,
+      basePrimaryFont: baseFp.primaryFont,
+      targetPrimaryFont: curFp.primaryFont,
+      preservedRootVarCount: baseKeys.length - changedTokens.length,
+      totalBaselineRootVarCount: baseKeys.length,
+      changedTokens,
+      mutatedCoreTokens,
+      baselineInlineStyleCount: baseFp.inlineStyleCount,
+      targetInlineStyleCount: curFp.inlineStyleCount,
+    };
+  }
+
+  const rUxClarity = Math.max(0, Math.min(100, 100 - deductions));
+  const uxPass = rUxClarity >= 85 && criticalViolations.length === 0;
+
+  const badgeHtml = violations.length
+    ? violations.map((v) => `<div class="v ${v.severity}"><b>${escapeHtml(v.code)} (-${v.penalty})</b><span>${escapeHtml(v.detail)}</span></div>`).join('')
+    : '<div class="v ok"><b>ALL COGNITIVE & FLOW BUDGETS PASSED</b><span>Zero duplicate KPI echoes, zero nav overload, L1→L2→L3 disclosure intact</span></div>';
+
+  const lockBanner = designPreservation.enabled
+    ? ` · DesignLock=${designPreservation.designLockPass ? 'PASS' : 'FAIL'} (ΔBG=${designPreservation.bgDeltaRgb}, Tokens=${designPreservation.preservedRootVarCount}/${designPreservation.totalBaselineRootVarCount})`
+    : '';
+
+  const sheetPath = path.join(outDir, 'ux-audit-sheet.png');
+  const sheetHtml = `<!doctype html><html><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px 28px; background:#0D1017; color:#F3F4F6; font-family:-apple-system, "Segoe UI", sans-serif; }
+    .hdr { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #262C38; padding-bottom:12px; margin-bottom:18px; }
+    .score { font-family:Consolas, monospace; font-size:18px; font-weight:700; color:${uxPass ? '#34D399' : '#F87171'}; }
+    .views { display:grid; grid-template-columns:1.6fr 0.65fr; gap:16px; margin-bottom:16px; }
+    .shot { background:#141821; border:1px solid #262C38; border-radius:8px; padding:10px; }
+    .shot img { width:100%; height:auto; display:block; border-radius:4px; background:#fff; }
+    .cap { margin-top:6px; font-size:12px; color:#9CA3AF; font-family:Consolas, monospace; }
+    .metrics { display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; margin-bottom:14px; }
+    .m { background:#141821; border:1px solid #262C38; border-radius:7px; padding:10px 12px; }
+    .ml { font-size:11px; color:#9CA3AF; }
+    .mv { font-size:17px; font-weight:700; margin-top:3px; font-family:Consolas, monospace; }
+    .vlist { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+    .v { padding:9px 12px; border-radius:7px; border:1px solid #374151; background:#141821; font-size:12px; display:flex; flex-direction:column; gap:3px; }
+    .v.critical { border-color:#EF4444; background:#231318; }
+    .v.warning { border-color:#F59E0B; background:#211B11; }
+    .v.ok { border-color:#10B981; background:#10221C; grid-column:1/-1; }
+    .v b { font-family:Consolas, monospace; color:#F9FAFB; }
+    .v span { color:#D1D5DB; }
+  </style></head><body>
+    <div class="hdr">
+      <div><div class="tag" style="font-size:12px;color:#9CA3AF;">DESIGNFLOW v0.4.0 · CDP UX COGNITIVE LOAD AUDIT (${escapeHtml(profile)}${escapeHtml(lockBanner)})</div><div style="font-size:15px;font-weight:600;margin-top:3px;">${escapeHtml(path.basename(path.resolve(targetArg)))}</div></div>
+      <div class="score">uxPass=${uxPass} · R_ux=${rUxClarity}/100</div>
+    </div>
+    <div class="metrics">
+      <div class="m"><div class="ml">Top Nav / Mobile Tabs</div><div class="mv">${desktop.topNavCount} / ${mobile.mobileBottomTabCount}</div></div>
+      <div class="m"><div class="ml">Primary CTAs</div><div class="mv">${desktop.primaryCtaCount}</div></div>
+      <div class="m"><div class="ml">Duplicate KPI Echo</div><div class="mv">${desktop.duplicateKpiEchoCount}</div></div>
+      <div class="m"><div class="ml">Fold Controls / Inputs</div><div class="mv">${desktop.aboveFoldInteractiveCount} / ${desktop.visibleRawInputCount}</div></div>
+      <div class="m"><div class="ml">Overview Table Rows</div><div class="mv">${desktop.l3TableRowDumpCount}</div></div>
+      <div class="m"><div class="ml">Hierarchy / Disclosure</div><div class="mv">${desktop.hierarchyRatio}x / ${desktop.disclosureHookCount}</div></div>
+    </div>
+    <div class="views">
+      <div class="shot"><img src="${fileToDataUri(desktopPng)}" /><div class="cap">DESKTOP 1440×900</div></div>
+      <div class="shot"><img src="${fileToDataUri(mobilePng)}" /><div class="cap">MOBILE 390×844</div></div>
+    </div>
+    <div class="vlist">${badgeHtml}</div>
+  </body></html>`;
+  runChromeScreenshotFromHtml(sheetHtml, sheetPath, { width: 1560, height: 1020, virtualTimeMs: 1800 });
+
+  const report = {
+    schemaVersion: 'designflow-ux-audit-v1',
+    target: targetArg,
+    profile,
+    uxPass,
+    rUxClarity,
+    designPreservation,
+    desktop,
+    mobile: {
+      mobileBottomTabCount: mobile.mobileBottomTabCount,
+      overflowX: mobile.overflowX || 0,
+    },
+    violations,
+    criticalViolations,
+    paths: {
+      desktopPng,
+      mobilePng,
+      sheetPath,
+    },
+  };
+  const outJson = path.join(outDir, 'ux-audit.json');
+  fs.writeFileSync(outJson, JSON.stringify(report, null, 2), 'utf8');
+  console.log(`[AUDIT-UX] uxPass=${uxPass} | R_ux=${rUxClarity}/100 | TopNav=${desktop.topNavCount} | MobTabs=${mobile.mobileBottomTabCount} | DupKPI=${desktop.duplicateKpiEchoCount} | FoldCtrl=${desktop.aboveFoldInteractiveCount} -> ${sheetPath}`);
+  console.log(JSON.stringify(report, null, 2));
+
+  if (strict && !uxPass) {
+    process.exit(1);
+  }
+}
 
 function cmdInstallSkill() {
   const dryRun = hasFlag('--dry-run');
@@ -2019,13 +2814,17 @@ function cmdInstallSkill() {
     if (hasFlag('--harvest')) await cmdHarvest();
     else if (hasFlag('--harvest-scroll')) await cmdHarvestScroll();
     else if (hasFlag('--audit-scroll')) await cmdAuditScroll();
+    else if (hasFlag('--ux-blueprint')) await cmdUxBlueprint();
+    else if (hasFlag('--audit-ux')) await cmdAuditUx();
     else if (hasFlag('--decompile')) await cmdDecompile();
     else if (hasFlag('--keyframe-board')) await cmdKeyframeBoard();
     else if (hasFlag('--optical-diff')) await cmdOpticalDiff();
     else if (hasFlag('--floor-gate')) await cmdFloorGate();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`Ceiling-Taste Engine v0.3.1 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.4.0 Usage:
+  node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
+  node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source minimal|godly|mixed] [--urls <csv>] [--local <dir>] [--count 8] --out <dir>
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--strict] --out <dir>

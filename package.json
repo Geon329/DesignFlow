@@ -1,9 +1,9 @@
 {
   "name": "designflow-ceiling-taste",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "license": "MIT",
-  "description": "DesignFlow — Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Harness",
+  "description": "DesignFlow — UX Cognitive Budget + Visual-First Ceiling Engine + OpenGestalt CDP Floor Harness",
   "bin": {
     "ceiling-taste": "./scripts/ceiling-taste.mjs"
   },

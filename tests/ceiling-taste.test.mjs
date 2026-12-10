@@ -294,3 +294,191 @@ test('audit-scroll passes clean GPU parallax + reduced-motion page and catches l
   assert.ok(brokenRep.layoutThrashTransitions.length > 0);
   assert.ok(brokenRep.stuckInvisibleTextCount > 0);
 });
+
+test('ux-blueprint partitions task-tool features into L1/L2/L3 tiers and renders blueprint board', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-uxbp-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const outDir = path.join(root, 'ux-bp');
+  const features = [
+    '총 순자산 요약',
+    '투자 수익 요약',
+    '자산 배분 차트',
+    '현금 흐름 요약',
+    '전체 보유종목 표',
+    '거래 등록 폼',
+    '수수료 고급 설정',
+    'CSV 가져오기',
+    '증권사 API 설정',
+    '출판사 비교 모달',
+  ].join(',');
+
+  await exec(
+    process.execPath,
+    [cli, '--ux-blueprint', '--profile', 'task-tool', '--intent', '자산록 UX 설계', '--features', features, '--out', outDir],
+    { timeout: 30000 }
+  );
+
+  const bpJson = JSON.parse(fs.readFileSync(path.join(outDir, 'ux-blueprint.json'), 'utf8'));
+  assert.equal(bpJson.schemaVersion, 'designflow-ux-blueprint-v1');
+  assert.equal(bpJson.cognitiveBudgets.primaryCtaMax, 1);
+  assert.ok(bpJson.tiers.L2_Context.chunks.length <= 4);
+  assert.ok(bpJson.tiers.L3_Deferred.items.length >= 4);
+  assert.ok(fs.existsSync(path.join(outDir, 'ux-blueprint-board.png')));
+});
+
+test('audit-ux fails cluttered task-tool dashboard and passes progressive-disclosure prototype', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-auditux-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const badDir = path.join(root, 'bad');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body{font-size:15px;margin:0} header nav{display:flex;gap:8px} .stat-value,#totals strong{font-size:20px;font-weight:700}
+      .chip{padding:4px 8px;background:#eee} .pri{background:#1b73e8;color:#fff} .mobile-tabbar{display:flex}
+    </style></head><body>
+      <header><nav>${Array.from({ length: 9 }, (_, i) => `<a href="#t${i}">메뉴${i}</a>`).join('')}</nav></header>
+      <div id="totals"><strong>128,450,000원</strong></div>
+      <h1 style="font-size:20px">대시보드</h1>
+      <div class="stat-value">128,450,000원</div>
+      <div><span class="chip">전체</span><button class="pri">필터 적용</button><button class="pri">추가</button><button class="pri">내보내기</button></div>
+      <form><input /><input /><input /><input /><input /><input /></form>
+      <nav class="mobile-tabbar">${Array.from({ length: 7 }, (_, i) => `<a href="#m${i}">탭${i}</a>`).join('')}</nav>
+    </body></html>`
+  );
+
+  const badOut = path.join(root, 'bad-out');
+  await exec(process.execPath, [cli, '--audit-ux', '--target', badDir, '--profile', 'task-tool', '--out', badOut], { timeout: 45000 });
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'ux-audit.json'), 'utf8'));
+  assert.equal(badRep.uxPass, false);
+  const badCodes = badRep.violations.map((v) => v.code);
+  assert.ok(badCodes.includes('TOP_NAV_OVERLOAD'));
+  assert.ok(badCodes.includes('MOBILE_TAB_OVERLOAD'));
+  assert.ok(badCodes.includes('KPI_ECHO_DILUTION'));
+  assert.ok(badCodes.includes('FORM_FIELD_DUMP'));
+  assert.ok(badCodes.includes('MANUAL_FILTER_APPLY_FRICTION'));
+
+  const goodDir = path.join(root, 'good');
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body{font-size:15px;margin:0;color:#111;background:#fff} header nav{display:flex;gap:16px}
+      .hero-kpi{font-size:38px;font-weight:700} .pri{background:#111;color:#fff;padding:8px 14px}
+      .chip{padding:4px 10px;background:#f3f4f6} .mobile-tabbar{display:none}
+      @media (max-width:760px){ .mobile-tabbar{display:flex;gap:8px} }
+    </style></head><body>
+      <header><nav><a href="#a">개요</a><a href="#b">포트폴리오</a><a href="#c">현금흐름</a><a href="#d">설정</a></nav></header>
+      <main>
+        <div class="hero-kpi" data-kpi="primary">128,450,000원</div>
+        <button type="button" class="pri">+ 거래 기록</button>
+        <div><button type="button" class="chip">전체</button><button type="button" class="chip">ETF</button></div>
+        <details><summary>고급 필터</summary><input /></details>
+        <dialog id="d"><form><input /></form></dialog>
+      </main>
+      <nav class="mobile-tabbar"><a href="#a">개요</a><a href="#b">자산</a><a href="#c">현금</a><a href="#d">설정</a></nav>
+    </body></html>`
+  );
+
+  const goodOut = path.join(root, 'good-out');
+  await exec(process.execPath, [cli, '--audit-ux', '--target', goodDir, '--profile', 'task-tool', '--strict', '--out', goodOut], { timeout: 45000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'ux-audit.json'), 'utf8'));
+  assert.equal(goodRep.uxPass, true);
+  assert.ok(goodRep.rUxClarity >= 85);
+});
+
+test('brownfield ux-blueprint and audit-ux --baseline enforce 100% design-system preservation and catch theme/token/CSP drift', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-brownfield-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  // 1. Blueprint --mode brownfield
+  const bpOut = path.join(root, 'bp');
+  await exec(
+    process.execPath,
+    [cli, '--ux-blueprint', '--mode', 'brownfield', '--profile', 'task-tool', '--features', '순자산,자산배분,보유종목표,거래등록폼,설정', '--out', bpOut],
+    { timeout: 30000 }
+  );
+  const bp = JSON.parse(fs.readFileSync(path.join(bpOut, 'ux-blueprint.json'), 'utf8'));
+  assert.equal(bp.mode, 'brownfield');
+  assert.equal(bp.designLock.enabled, true);
+  assert.equal(bp.designLock.skipVisualKeyframes, true);
+
+  const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">`;
+
+  // 2. Baseline original app (external CSS + strict CSP + 0 inline styles)
+  const baselineDir = path.join(root, 'baseline');
+  fs.mkdirSync(baselineDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(baselineDir, 'app.css'),
+    `:root { --bg: #faf8f5; --ink: #1a1917; --accent: #b45309; }
+     body { margin:0; font-size:15px; background: var(--bg); color: var(--ink); font-family: "Pretendard", sans-serif; }
+     header nav { display:flex; gap:12px; }
+     .hero-kpi { font-size:36px; font-weight:700; }
+     .pri { background: var(--accent); color:#fff; padding:8px 14px; border:0; }
+     .mobile-tabbar { display:none; }`
+  );
+  fs.writeFileSync(
+    path.join(baselineDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" />${cspMeta}<link rel="stylesheet" href="app.css" /></head><body>
+      <header><nav>${Array.from({ length: 9 }, (_, i) => `<a href="#t${i}">메뉴${i}</a>`).join('')}</nav></header>
+      <main><div class="hero-kpi" data-kpi="primary">128,450,000원</div><button type="button" class="pri">+ 거래 기록</button></main>
+    </body></html>`
+  );
+
+  // 3. Rogue rewrite: passes UX counts, but overwrites theme palette, font, tokens & adds inline style
+  const rogueDir = path.join(root, 'rogue');
+  fs.mkdirSync(rogueDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(rogueDir, 'app.css'),
+    `:root { --bg: #0b0f19; --ink: #f9fafb; --accent: #6366f1; }
+     body { margin:0; font-size:15px; background: var(--bg); color: var(--ink); font-family: "Inter", sans-serif; }
+     header nav { display:flex; gap:12px; }
+     .hero-kpi { font-size:36px; font-weight:700; }
+     .pri { background: var(--accent); color:#fff; padding:8px 14px; border:0; }`
+  );
+  fs.writeFileSync(
+    path.join(rogueDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" />${cspMeta}<link rel="stylesheet" href="app.css" /></head><body>
+      <header><nav><a href="#a">개요</a><a href="#b">포트폴리오</a><a href="#c">현금흐름</a><a href="#d">설정</a></nav></header>
+      <main><div class="hero-kpi" data-kpi="primary">128,450,000원</div><div style="padding:8px">drifted inline</div><button type="button" class="pri">+ 거래 기록</button><dialog id="d"><form><input /></form></dialog></main>
+    </body></html>`
+  );
+
+  const rogueOut = path.join(root, 'rogue-out');
+  await exec(process.execPath, [cli, '--audit-ux', '--target', rogueDir, '--baseline', baselineDir, '--profile', 'task-tool', '--out', rogueOut], { timeout: 45000 });
+  const rogueRep = JSON.parse(fs.readFileSync(path.join(rogueOut, 'ux-audit.json'), 'utf8'));
+  assert.equal(rogueRep.uxPass, false);
+  assert.equal(rogueRep.designPreservation.designLockPass, false);
+  const rogueCodes = rogueRep.violations.map((v) => v.code);
+  assert.ok(rogueCodes.includes('DESIGN_DRIFT_BG_COLOR'), `expected DESIGN_DRIFT_BG_COLOR, got ${rogueCodes.join(',')}`);
+  assert.ok(rogueCodes.includes('DESIGN_DRIFT_FONT_FAMILY'), `expected DESIGN_DRIFT_FONT_FAMILY, got ${rogueCodes.join(',')}`);
+  assert.ok(rogueCodes.includes('DESIGN_DRIFT_CSS_TOKENS'), `expected DESIGN_DRIFT_CSS_TOKENS, got ${rogueCodes.join(',')}`);
+  assert.ok(rogueCodes.includes('DESIGN_DRIFT_INLINE_STYLE_CSP'), `expected DESIGN_DRIFT_INLINE_STYLE_CSP, got ${rogueCodes.join(',')}`);
+
+  // 4. Surgical UX refactor: 100% preserves :root tokens, Pretendard font, colors, strict CSP, and 0 inline styles
+  const surgicalDir = path.join(root, 'surgical');
+  fs.mkdirSync(surgicalDir, { recursive: true });
+  fs.writeFileSync(path.join(surgicalDir, 'app.css'), fs.readFileSync(path.join(baselineDir, 'app.css'), 'utf8'));
+  fs.writeFileSync(
+    path.join(surgicalDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" />${cspMeta}<link rel="stylesheet" href="app.css" /></head><body>
+      <header><nav><a href="#a">개요</a><a href="#b">포트폴리오</a><a href="#c">현금흐름</a><a href="#d">설정</a></nav></header>
+      <main>
+        <div class="hero-kpi" data-kpi="primary">128,450,000원</div>
+        <button type="button" class="pri">+ 거래 기록</button>
+        <details><summary>고급 필터</summary><input /></details>
+        <dialog id="d"><form><input /></form></dialog>
+      </main>
+    </body></html>`
+  );
+
+  const surgicalOut = path.join(root, 'surgical-out');
+  await exec(process.execPath, [cli, '--audit-ux', '--target', surgicalDir, '--baseline', baselineDir, '--profile', 'task-tool', '--strict', '--out', surgicalOut], { timeout: 45000 });
+  const surgicalRep = JSON.parse(fs.readFileSync(path.join(surgicalOut, 'ux-audit.json'), 'utf8'));
+  assert.equal(surgicalRep.uxPass, true);
+  assert.equal(surgicalRep.designPreservation.designLockPass, true);
+  assert.equal(surgicalRep.designPreservation.bgDeltaRgb, 0);
+  assert.equal(surgicalRep.designPreservation.preservedRootVarCount, 3);
+});
