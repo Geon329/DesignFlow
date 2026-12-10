@@ -849,7 +849,7 @@
       <figure class="plate">
         <img
           class="parallax-img"
-          data-amp="34"
+          data-amp="14"
           src="assets/field-stream-mote4.jpg"
           alt="MOTE-4 bead-blasted aluminum granular synthesizer resting outdoors on wet mossy basalt beside a forest stream"
           width="1802"
@@ -860,7 +860,7 @@
       <figure class="plate">
         <img
           class="parallax-img"
-          data-amp="46"
+          data-amp="18"
           src="assets/studio-knob-hand.jpg"
           alt="Hand adjusting MOTE-4 knurled signal-orange rotary encoder on a pale timber table"
           width="904"
@@ -887,7 +887,7 @@
             <span class="capture-zoom">
               <img
                 class="parallax-img"
-                data-amp="42"
+                data-amp="16"
                 src="assets/s2-hin-lad-rain.jpg"
                 alt="MOTE-4 OLED glowing mint dot-cloud waveform outdoors in the rain on mossy basalt"
                 width="850"
@@ -912,7 +912,7 @@
             <span class="capture-zoom">
               <img
                 class="parallax-img"
-                data-amp="54"
+                data-amp="19"
                 src="assets/s2-cedar-ridge-wind.jpg"
                 alt="MOTE-4 resting on weathered mountain cedar planks amidst pine needles"
                 width="851"
@@ -937,7 +937,7 @@
             <span class="capture-zoom">
               <img
                 class="parallax-img"
-                data-amp="64"
+                data-amp="21"
                 src="assets/s2-morning-moss.jpg"
                 alt="MOTE-4 illuminated by morning raking daylight on an architectural concrete studio sill"
                 width="850"
@@ -963,7 +963,7 @@
       <figure class="specs-photo">
         <img
           class="parallax-img"
-          data-amp="56"
+          data-amp="28"
           src="assets/s3-hand-monograph.jpg"
           alt="Hand cradling pocket-sized milled 6061 aluminum MOTE-4 outdoors over dark mossy volcanic stone"
           width="850"
@@ -1004,7 +1004,7 @@
     <figure class="sleeve-photo">
       <img
         class="parallax-img"
-        data-amp="48"
+        data-amp="18"
         src="assets/s4-felt-sleeve.jpg"
         alt="MOTE-4 tucked half-inside its charcoal wool-felt and laminated ash-wood field sleeve on dark wet stone"
         width="2607"
@@ -1059,29 +1059,40 @@
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
       // =====================================================================
-      // 1. BIDIRECTIONAL SCROLL FADE-IN / FADE-OUT, PARALLAX & REVEAL
+      // 1. MONOTONIC LAYOUT-OFFSET CROSS-DISSOLVE & CONSTANT-OVERSCAN PARALLAX
       // =====================================================================
       const smoothstep = (x) => x * x * (3 - 2 * x);
 
+      function getLayoutTop(el) {
+        let top = 0;
+        let cur = el;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          top += cur.offsetTop || 0;
+          cur = cur.offsetParent;
+        }
+        return top;
+      }
+
       function revealVisibleBeats(vhOverride) {
         const vh = Math.max(240, vhOverride || window.innerHeight || 810);
+        const sy = window.scrollY || 0;
         const heroH = Math.max(1, hero?.offsetHeight || 810);
         const isZoomedOut = vh > heroH * 1.12;
         beats.slice(1).forEach((beat) => {
           if (!beat) return;
           const headingEl = beat.querySelector('h2, .batch-headline') || beat;
-          const hTop = headingEl.getBoundingClientRect().top;
-          const relTop = beat.getBoundingClientRect().top;
-          const revealLineY = isZoomedOut ? vh * 1.02 : vh * 0.82;
+          const hTop = getLayoutTop(headingEl) - sy;
+          const relTop = getLayoutTop(beat) - sy;
+          const revealLineY = isZoomedOut ? vh * 1.02 : vh * 0.84;
           if (hTop <= revealLineY) {
             beat.classList.add('is-revealed');
-          } else if (!isZoomedOut && relTop > vh * 0.96) {
+          } else if (!isZoomedOut && relTop > vh * 1.08) {
             beat.classList.remove('is-revealed');
           }
         });
       }
 
-      function updateScrollMotion(sy, vh, scrubLag = 0) {
+      function updateScrollMotion(sy, vh) {
         const effectiveVh = Math.max(240, vh || window.innerHeight || 810);
         const isMobile = window.innerWidth <= 768;
         if (reducedMotion || isMobile) {
@@ -1105,7 +1116,10 @@
         }
 
         const heroH = Math.max(1, hero.offsetHeight || effectiveVh);
-        const docTotalH = document.documentElement.scrollHeight || (heroH + fieldBeat.offsetHeight + specsBeat.offsetHeight + preorderBeat.offsetHeight);
+        const docTotalH = Math.max(
+          document.documentElement.scrollHeight || 0,
+          getLayoutTop(preorderBeat) + (preorderBeat?.offsetHeight || 0)
+        );
         const maxScroll = Math.max(1, docTotalH - effectiveVh);
         const pGlobal = clamp(sy / maxScroll, 0, 1);
 
@@ -1114,88 +1128,70 @@
           scrollHairline.style.transform = `scaleX(${pGlobal.toFixed(4)})`;
         }
 
-        // S1 Hero scroll-out fade, depth recede, and plate optical parallax
+        // S1 Hero continuous scroll-out fade, depth glide & constant-overscan parallax (zero snaps)
         const heroCover = clamp(sy / heroH, 0, 1);
-        if (heroCover <= 0.002) {
-          heroUpper.style.transform = 'translate3d(0,0,0)';
-          heroUpper.style.opacity = '1';
-          heroStrip.style.transform = 'translate3d(0,0,0) scale(1)';
-          heroStrip.style.opacity = '1';
-        } else {
-          heroUpper.style.transform = `translate3d(0,${(-heroCover * 52).toFixed(2)}px,0)`;
-          heroUpper.style.opacity = clamp(1 - heroCover * 0.82, 0.16, 1).toFixed(3);
-          heroStrip.style.transform = `translate3d(0,${(heroCover * 42).toFixed(2)}px,0) scale(${(1 - heroCover * 0.035).toFixed(4)})`;
-          heroStrip.style.opacity = clamp(1 - Math.max(0, heroCover - 0.15) * 0.85, 0.18, 1).toFixed(3);
-        }
+        heroUpper.style.transform = `translate3d(0,${(-heroCover * 40).toFixed(2)}px,0)`;
+        heroUpper.style.opacity = clamp(1 - heroCover * 0.80, 0.18, 1).toFixed(3);
+        heroStrip.style.transform = `translate3d(0,${(heroCover * 26).toFixed(2)}px,0)`;
+        heroStrip.style.opacity = clamp(1 - Math.max(0, heroCover - 0.18) * 0.82, 0.20, 1).toFixed(3);
+
         heroStrip.querySelectorAll('.parallax-img').forEach((img) => {
-          const amp = Number(img.dataset.amp || '34');
-          if (heroCover <= 0.002) {
-            img.style.transform = 'translate3d(0,0,0) scale(1)';
-          } else {
-            img.style.transform = `translate3d(0,${(heroCover * amp).toFixed(2)}px,0) scale(${(1 + heroCover * 0.05).toFixed(4)})`;
-          }
+          const amp = Number(img.dataset.amp || '16');
+          const ty = (heroCover - 0.35) * amp;
+          img.style.transform = `translate3d(0,${ty.toFixed(2)}px,0) scale(1.09)`;
         });
 
         const isZoomedOut = effectiveVh > heroH * 1.12;
 
-        // S2..S4 bidirectional cross-dissolve, card stagger, baseline unveil & optical parallax
+        // S2..S4 monotonic layout-offset cross-dissolve, card stagger, baseline unveil & parallax
         for (let idx = 1; idx < beats.length; idx++) {
           const beat = beats[idx];
           if (!beat) continue;
-          const rect = beat.getBoundingClientRect();
-          const relTop = rect.top + scrubLag;
-          const relBottom = rect.bottom + scrubLag;
-          const u = clamp(relTop / effectiveVh, -1, 1);
+          const beatTop = getLayoutTop(beat);
+          const beatH = Math.max(1, beat.offsetHeight || effectiveVh);
+          const relTop = beatTop - sy;
+          const relBottom = relTop + beatH;
 
           const headingEl = beat.querySelector('h2, .batch-headline') || beat;
-          const hTop = headingEl.getBoundingClientRect().top + scrubLag;
-          const revealLineY = isZoomedOut ? effectiveVh * 1.02 : effectiveVh * 0.82;
+          const hTop = getLayoutTop(headingEl) - sy;
+          const revealLineY = isZoomedOut ? effectiveVh * 1.02 : effectiveVh * 0.84;
           if (hTop <= revealLineY) {
             beat.classList.add('is-revealed');
-          } else if (!isZoomedOut && relTop > effectiveVh * 0.96) {
+          } else if (!isZoomedOut && relTop > effectiveVh * 1.08) {
             beat.classList.remove('is-revealed');
           }
 
-          const enterP = clamp((effectiveVh * 0.92 - relTop) / (effectiveVh * 0.68), 0, 1);
+          const enterP = clamp((effectiveVh * 0.94 - relTop) / (effectiveVh * 0.66), 0, 1);
           const eIn = smoothstep(enterP);
           const exitP = idx < beats.length - 1
-            ? clamp((relBottom - effectiveVh * 0.10) / (effectiveVh * 0.52), 0, 1)
+            ? clamp((relBottom - effectiveVh * 0.12) / (effectiveVh * 0.48), 0, 1)
             : 1;
           const eOut = smoothstep(exitP);
 
-          if (isZoomedOut || Math.abs(relTop) <= 12) {
+          if (isZoomedOut) {
             beat.style.opacity = '1';
-            beat.style.transform = '';
+            beat.style.transform = 'translate3d(0,0,0)';
           } else {
             const blend = Math.min(eIn, eOut);
             const secOpacity = clamp(0.18 + 0.82 * blend, 0.18, 1);
-            const secY = (1 - eIn) * 44 - (1 - eOut) * 34;
-            const secScale = 0.982 + 0.018 * blend;
+            const secY = (1 - eIn) * 32 - (1 - eOut) * 24;
             beat.style.opacity = secOpacity.toFixed(3);
-            beat.style.transform = `translate3d(0,${secY.toFixed(2)}px,0) scale(${secScale.toFixed(4)})`;
+            beat.style.transform = `translate3d(0,${secY.toFixed(2)}px,0)`;
           }
 
           if (beat === fieldBeat) {
             cards.forEach((card, cardIdx) => {
-              if (isZoomedOut || eIn >= 0.998) {
-                card.style.transform = '';
-              } else {
-                const lift = cardIdx * 18 * (1 - eIn);
-                card.style.transform = lift > 0.1 ? `translate3d(0,${lift.toFixed(2)}px,0)` : '';
-              }
+              const lift = isZoomedOut ? 0 : cardIdx * 14 * (1 - eIn);
+              card.style.transform = `translate3d(0,${lift.toFixed(2)}px,0)`;
             });
           }
 
-          const dockWeight = Math.abs(relTop) <= 8 ? 0 : clamp(Math.abs(relTop) / 42, 0, 1);
+          const centerOffset = (relTop + beatH * 0.5 - effectiveVh * 0.5) / effectiveVh;
+          const u = clamp(centerOffset, -0.85, 0.85);
           beat.querySelectorAll('.parallax-img').forEach((img) => {
-            const amp = Number(img.dataset.amp || '48');
-            if (dockWeight === 0) {
-              img.style.transform = 'translate3d(0,0,0) scale(1)';
-            } else {
-              const sc = 1 + (0.04 + Math.abs(u) * 0.05) * dockWeight;
-              const ty = -u * amp * dockWeight;
-              img.style.transform = `translate3d(0,${ty.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
-            }
+            const amp = Number(img.dataset.amp || '18');
+            const ty = -u * amp;
+            img.style.transform = `translate3d(0,${ty.toFixed(2)}px,0) scale(1.09)`;
           });
         }
       }
@@ -1222,16 +1218,16 @@
         const rawY = window.scrollY || 0;
         const dt = Math.min(0.05, Math.max(0.001, (now - scrubLastTick) / 1000));
         scrubLastTick = now;
-        const factor = 1 - Math.exp(-dt * 14);
+        const factor = 1 - Math.exp(-dt * 16);
         smoothY += (rawY - smoothY) * factor;
 
         if (Math.abs(rawY - smoothY) < 0.35) {
           smoothY = rawY;
-          updateScrollMotion(smoothY, window.innerHeight || 810, 0);
+          updateScrollMotion(smoothY, window.innerHeight || 810);
           scrubRaf = null;
           return;
         }
-        updateScrollMotion(smoothY, window.innerHeight || 810, rawY - smoothY);
+        updateScrollMotion(smoothY, window.innerHeight || 810);
         scrubRaf = requestAnimationFrame(stepScrub);
       }
 
@@ -1245,13 +1241,13 @@
           navCurrentY = navTargetY;
           smoothY = navCurrentY;
           window.scrollTo(0, navCurrentY);
-          updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
+          updateScrollMotion(navCurrentY, window.innerHeight || 810);
           navRaf = null;
           return;
         }
         smoothY = navCurrentY;
         window.scrollTo(0, navCurrentY);
-        updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
+        updateScrollMotion(navCurrentY, window.innerHeight || 810);
         navRaf = requestAnimationFrame(stepNavScroll);
       }
 
@@ -1266,7 +1262,7 @@
           navCurrentY = navTargetY;
           smoothY = navCurrentY;
           window.scrollTo(0, navCurrentY);
-          updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
+          updateScrollMotion(navCurrentY, window.innerHeight || 810);
           return;
         }
         if (!navRaf) {
@@ -1279,7 +1275,7 @@
         if (navRaf) return;
         if (reducedMotion || window.innerWidth <= 768) {
           smoothY = window.scrollY || 0;
-          updateScrollMotion(smoothY, window.innerHeight || 810, 0);
+          updateScrollMotion(smoothY, window.innerHeight || 810);
           return;
         }
         if (!scrubRaf) {
@@ -1298,7 +1294,7 @@
           renderWaveLayer(performance.now());
         }
         revealVisibleBeats(window.innerHeight || 810);
-        updateScrollMotion(rawY, window.innerHeight || 810, 0);
+        updateScrollMotion(rawY, window.innerHeight || 810);
       };
 
       window.addEventListener('resize', onViewportChange);
@@ -1310,7 +1306,7 @@
       document.addEventListener('focusin', () => {
         const rawY = window.scrollY || 0;
         smoothY = rawY;
-        updateScrollMotion(rawY, window.innerHeight || 810, 0);
+        updateScrollMotion(rawY, window.innerHeight || 810);
       });
 
       document.querySelectorAll('a[href^="#"]').forEach((link) => {
