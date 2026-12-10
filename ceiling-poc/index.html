@@ -275,7 +275,7 @@
       background: transparent;
       overflow: hidden;
       flex: 0 0 auto;
-      will-change: transform;
+      will-change: transform, opacity;
     }
 
     .plate {
@@ -313,6 +313,7 @@
       z-index: 1;
       padding: clamp(44px, 5.96vw, 96px) var(--plumb-r) clamp(32px, 2.5vw, 46px) var(--plumb-l);
       background: transparent;
+      will-change: transform, opacity;
     }
 
     .field-header {
@@ -359,6 +360,7 @@
       width: 100%;
       height: auto;
       overflow: visible;
+      will-change: transform;
     }
 
     .capture-card:focus-visible {
@@ -376,17 +378,24 @@
       flex: 0 0 auto;
     }
 
+    .capture-zoom {
+      display: block;
+      width: 100%;
+      height: 100%;
+      will-change: transform;
+      transition: transform 520ms var(--ease-expo);
+    }
+
+    .capture-card:hover .capture-zoom {
+      transform: scale(1.026);
+    }
+
     .capture-photo img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
       will-change: transform;
-      transition: transform 520ms var(--ease-expo);
-    }
-
-    .capture-card:hover .capture-photo img {
-      transform: scale(1.022);
     }
 
     .capture-caption {
@@ -459,6 +468,7 @@
       grid-template-columns: minmax(0, 31.25fr) minmax(0, 5.49fr) minmax(0, 59.14fr);
       align-items: stretch;
       background: transparent;
+      will-change: transform, opacity;
     }
 
     .specs-photo {
@@ -530,6 +540,7 @@
       z-index: 1;
       padding: clamp(24px, 2.06vw, 34px) var(--plumb-r) clamp(24px, 2.04vw, 34px) var(--plumb-l);
       background: transparent;
+      will-change: transform, opacity;
     }
 
     .sleeve-photo {
@@ -639,7 +650,17 @@
         transform: none !important;
         opacity: 1 !important;
       }
+      .beat-field,
+      .beat-specs,
+      .beat-colophon,
+      .capture-card,
+      .hero-upper,
+      .hero-strip {
+        transform: none !important;
+        opacity: 1 !important;
+      }
       .plate img,
+      .capture-zoom,
       .capture-photo img,
       .specs-photo img,
       .sleeve-photo img {
@@ -827,6 +848,8 @@
     <div class="hero-strip" id="heroStrip">
       <figure class="plate">
         <img
+          class="parallax-img"
+          data-amp="34"
           src="assets/field-stream-mote4.jpg"
           alt="MOTE-4 bead-blasted aluminum granular synthesizer resting outdoors on wet mossy basalt beside a forest stream"
           width="1802"
@@ -836,6 +859,8 @@
       </figure>
       <figure class="plate">
         <img
+          class="parallax-img"
+          data-amp="46"
           src="assets/studio-knob-hand.jpg"
           alt="Hand adjusting MOTE-4 knurled signal-orange rotary encoder on a pale timber table"
           width="904"
@@ -859,14 +884,16 @@
       <div class="triptych-grid" role="group" aria-label="Three-second field capture recordings">
         <button type="button" class="capture-card" data-tape="rain" aria-pressed="false">
           <span class="capture-photo">
-            <img
-              class="parallax-img"
-              data-amp="24"
-              src="assets/s2-hin-lad-rain.jpg"
-              alt="MOTE-4 OLED glowing mint dot-cloud waveform outdoors in the rain on mossy basalt"
-              width="850"
-              height="849"
-            />
+            <span class="capture-zoom">
+              <img
+                class="parallax-img"
+                data-amp="42"
+                src="assets/s2-hin-lad-rain.jpg"
+                alt="MOTE-4 OLED glowing mint dot-cloud waveform outdoors in the rain on mossy basalt"
+                width="850"
+                height="849"
+              />
+            </span>
           </span>
           <span class="capture-caption">
             <strong class="capture-title">Hin Lad Rain &amp; Stream</strong>
@@ -882,14 +909,16 @@
 
         <button type="button" class="capture-card" data-tape="wind" aria-pressed="false">
           <span class="capture-photo">
-            <img
-              class="parallax-img"
-              data-amp="34"
-              src="assets/s2-cedar-ridge-wind.jpg"
-              alt="MOTE-4 resting on weathered mountain cedar planks amidst pine needles"
-              width="851"
-              height="849"
-            />
+            <span class="capture-zoom">
+              <img
+                class="parallax-img"
+                data-amp="54"
+                src="assets/s2-cedar-ridge-wind.jpg"
+                alt="MOTE-4 resting on weathered mountain cedar planks amidst pine needles"
+                width="851"
+                height="849"
+              />
+            </span>
           </span>
           <span class="capture-caption">
             <strong class="capture-title">Cedar Ridge Wind</strong>
@@ -905,14 +934,16 @@
 
         <button type="button" class="capture-card" data-tape="moss" aria-pressed="false">
           <span class="capture-photo">
-            <img
-              class="parallax-img"
-              data-amp="44"
-              src="assets/s2-morning-moss.jpg"
-              alt="MOTE-4 illuminated by morning raking daylight on an architectural concrete studio sill"
-              width="850"
-              height="849"
-            />
+            <span class="capture-zoom">
+              <img
+                class="parallax-img"
+                data-amp="64"
+                src="assets/s2-morning-moss.jpg"
+                alt="MOTE-4 illuminated by morning raking daylight on an architectural concrete studio sill"
+                width="850"
+                height="849"
+              />
+            </span>
           </span>
           <span class="capture-caption">
             <strong class="capture-title">Morning Moss Harmonics</strong>
@@ -932,7 +963,7 @@
       <figure class="specs-photo">
         <img
           class="parallax-img"
-          data-amp="38"
+          data-amp="56"
           src="assets/s3-hand-monograph.jpg"
           alt="Hand cradling pocket-sized milled 6061 aluminum MOTE-4 outdoors over dark mossy volcanic stone"
           width="850"
@@ -973,7 +1004,7 @@
     <figure class="sleeve-photo">
       <img
         class="parallax-img"
-        data-amp="32"
+        data-amp="48"
         src="assets/s4-felt-sleeve.jpg"
         alt="MOTE-4 tucked half-inside its charcoal wool-felt and laminated ash-wood field sleeve on dark wet stone"
         width="2607"
@@ -1028,43 +1059,43 @@
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
       // =====================================================================
-      // 1. MULTI-ZOOM SAFE REVEAL, PARALLAX & SCROLL-LINKED DEPTH
+      // 1. BIDIRECTIONAL SCROLL FADE-IN / FADE-OUT, PARALLAX & REVEAL
       // =====================================================================
+      const smoothstep = (x) => x * x * (3 - 2 * x);
+
       function revealVisibleBeats(vhOverride) {
-        const vh = vhOverride || window.innerHeight || 810;
-        beats.forEach((beat) => {
-          if (!beat || beat.classList.contains('is-revealed')) return;
-          const r = beat.getBoundingClientRect();
-          if (r.top <= vh * 1.04) {
+        const vh = Math.max(240, vhOverride || window.innerHeight || 810);
+        const heroH = Math.max(1, hero?.offsetHeight || 810);
+        const isZoomedOut = vh > heroH * 1.12;
+        beats.slice(1).forEach((beat) => {
+          if (!beat) return;
+          const headingEl = beat.querySelector('h2, .batch-headline') || beat;
+          const hTop = headingEl.getBoundingClientRect().top;
+          const relTop = beat.getBoundingClientRect().top;
+          const revealLineY = isZoomedOut ? vh * 1.02 : vh * 0.82;
+          if (hTop <= revealLineY) {
             beat.classList.add('is-revealed');
+          } else if (!isZoomedOut && relTop > vh * 0.96) {
+            beat.classList.remove('is-revealed');
           }
         });
       }
 
-      if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('is-revealed');
-              }
-            });
-          },
-          { rootMargin: '120px 0px 120px 0px', threshold: 0.01 }
-        );
-        beats.slice(1).forEach((beat) => {
-          if (beat) io.observe(beat);
-        });
-      }
-
-      function updateScrollMotion(sy, vh) {
+      function updateScrollMotion(sy, vh, scrubLag = 0) {
         const effectiveVh = Math.max(240, vh || window.innerHeight || 810);
         const isMobile = window.innerWidth <= 768;
         if (reducedMotion || isMobile) {
-          beats.forEach((b) => b.classList.add('is-revealed'));
+          beats.forEach((b) => {
+            if (!b) return;
+            b.classList.add('is-revealed');
+            b.style.opacity = '';
+            b.style.transform = '';
+          });
           heroUpper.style.transform = '';
           heroUpper.style.opacity = '';
           heroStrip.style.transform = '';
+          heroStrip.style.opacity = '';
+          cards.forEach((c) => { c.style.transform = ''; });
           document.querySelectorAll('.parallax-img').forEach((img) => { img.style.transform = ''; });
           if (scrollHairline) {
             scrollHairline.style.opacity = '0';
@@ -1083,37 +1114,86 @@
           scrollHairline.style.transform = `scaleX(${pGlobal.toFixed(4)})`;
         }
 
+        // S1 Hero scroll-out fade, depth recede, and plate optical parallax
         const heroCover = clamp(sy / heroH, 0, 1);
-        if (heroCover <= 0.001) {
+        if (heroCover <= 0.002) {
           heroUpper.style.transform = 'translate3d(0,0,0)';
           heroUpper.style.opacity = '1';
           heroStrip.style.transform = 'translate3d(0,0,0) scale(1)';
+          heroStrip.style.opacity = '1';
         } else {
-          heroUpper.style.transform = `translate3d(0,${(-heroCover * 24).toFixed(2)}px,0)`;
-          heroUpper.style.opacity = (1 - heroCover * 0.35).toFixed(3);
-          heroStrip.style.transform = `translate3d(0,${(heroCover * 28).toFixed(2)}px,0) scale(${(1 - heroCover * 0.02).toFixed(4)})`;
+          heroUpper.style.transform = `translate3d(0,${(-heroCover * 52).toFixed(2)}px,0)`;
+          heroUpper.style.opacity = clamp(1 - heroCover * 0.82, 0.16, 1).toFixed(3);
+          heroStrip.style.transform = `translate3d(0,${(heroCover * 42).toFixed(2)}px,0) scale(${(1 - heroCover * 0.035).toFixed(4)})`;
+          heroStrip.style.opacity = clamp(1 - Math.max(0, heroCover - 0.15) * 0.85, 0.18, 1).toFixed(3);
         }
+        heroStrip.querySelectorAll('.parallax-img').forEach((img) => {
+          const amp = Number(img.dataset.amp || '34');
+          if (heroCover <= 0.002) {
+            img.style.transform = 'translate3d(0,0,0) scale(1)';
+          } else {
+            img.style.transform = `translate3d(0,${(heroCover * amp).toFixed(2)}px,0) scale(${(1 + heroCover * 0.05).toFixed(4)})`;
+          }
+        });
 
+        const isZoomedOut = effectiveVh > heroH * 1.12;
+
+        // S2..S4 bidirectional cross-dissolve, card stagger, baseline unveil & optical parallax
         for (let idx = 1; idx < beats.length; idx++) {
           const beat = beats[idx];
           if (!beat) continue;
-          const relTop = beat.getBoundingClientRect().top;
+          const rect = beat.getBoundingClientRect();
+          const relTop = rect.top + scrubLag;
+          const relBottom = rect.bottom + scrubLag;
           const u = clamp(relTop / effectiveVh, -1, 1);
 
-          // Multi-zoom safe reveal: any beat entering or visible within viewport reveals cleanly
-          if (relTop <= effectiveVh * 1.04) {
+          const headingEl = beat.querySelector('h2, .batch-headline') || beat;
+          const hTop = headingEl.getBoundingClientRect().top + scrubLag;
+          const revealLineY = isZoomedOut ? effectiveVh * 1.02 : effectiveVh * 0.82;
+          if (hTop <= revealLineY) {
             beat.classList.add('is-revealed');
+          } else if (!isZoomedOut && relTop > effectiveVh * 0.96) {
+            beat.classList.remove('is-revealed');
           }
 
-          // Inner-aperture optical parallax (strictly 0 when docked at beat top)
-          const imgs = beat.querySelectorAll('.parallax-img');
-          imgs.forEach((img) => {
-            const amp = Number(img.dataset.amp || '30');
-            if (Math.abs(relTop) < 8) {
+          const enterP = clamp((effectiveVh * 0.92 - relTop) / (effectiveVh * 0.68), 0, 1);
+          const eIn = smoothstep(enterP);
+          const exitP = idx < beats.length - 1
+            ? clamp((relBottom - effectiveVh * 0.10) / (effectiveVh * 0.52), 0, 1)
+            : 1;
+          const eOut = smoothstep(exitP);
+
+          if (isZoomedOut || Math.abs(relTop) <= 12) {
+            beat.style.opacity = '1';
+            beat.style.transform = '';
+          } else {
+            const blend = Math.min(eIn, eOut);
+            const secOpacity = clamp(0.18 + 0.82 * blend, 0.18, 1);
+            const secY = (1 - eIn) * 44 - (1 - eOut) * 34;
+            const secScale = 0.982 + 0.018 * blend;
+            beat.style.opacity = secOpacity.toFixed(3);
+            beat.style.transform = `translate3d(0,${secY.toFixed(2)}px,0) scale(${secScale.toFixed(4)})`;
+          }
+
+          if (beat === fieldBeat) {
+            cards.forEach((card, cardIdx) => {
+              if (isZoomedOut || eIn >= 0.998) {
+                card.style.transform = '';
+              } else {
+                const lift = cardIdx * 18 * (1 - eIn);
+                card.style.transform = lift > 0.1 ? `translate3d(0,${lift.toFixed(2)}px,0)` : '';
+              }
+            });
+          }
+
+          const dockWeight = Math.abs(relTop) <= 8 ? 0 : clamp(Math.abs(relTop) / 42, 0, 1);
+          beat.querySelectorAll('.parallax-img').forEach((img) => {
+            const amp = Number(img.dataset.amp || '48');
+            if (dockWeight === 0) {
               img.style.transform = 'translate3d(0,0,0) scale(1)';
             } else {
-              const sc = 1 + Math.abs(u) * 0.055;
-              const ty = -u * amp;
+              const sc = 1 + (0.04 + Math.abs(u) * 0.05) * dockWeight;
+              const ty = -u * amp * dockWeight;
               img.style.transform = `translate3d(0,${ty.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
             }
           });
@@ -1123,77 +1203,102 @@
       window.__ceilingUpdateScrollMotion = updateScrollMotion;
 
       // =====================================================================
-      // 2. CRITICALLY-DAMPED WHEEL INERTIA
+      // 2. NATIVE SCROLL + INERTIAL VISUAL SCRUBBER & SMOOTH ANCHOR GLIDE
       // =====================================================================
-      let currentY = window.scrollY || 0;
-      let targetY = currentY;
-      let wheelRaf = null;
-      let lastTick = performance.now();
+      let smoothY = window.scrollY || 0;
+      let scrubRaf = null;
+      let scrubLastTick = performance.now();
+      let navRaf = null;
+      let navCurrentY = smoothY;
+      let navTargetY = smoothY;
+      let navLastTick = performance.now();
       let scrollFinishTimer = null;
 
       function getMaxScroll() {
         return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       }
 
-      function stepScroll(now) {
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
-        lastTick = now;
-        const factor = 1 - Math.exp(-dt * 11.5);
-        currentY += (targetY - currentY) * factor;
+      function stepScrub(now) {
+        const rawY = window.scrollY || 0;
+        const dt = Math.min(0.05, Math.max(0.001, (now - scrubLastTick) / 1000));
+        scrubLastTick = now;
+        const factor = 1 - Math.exp(-dt * 14);
+        smoothY += (rawY - smoothY) * factor;
 
-        if (Math.abs(targetY - currentY) < 0.45) {
-          currentY = targetY;
-          window.scrollTo(0, currentY);
-          updateScrollMotion(currentY, window.innerHeight || 810);
-          wheelRaf = null;
+        if (Math.abs(rawY - smoothY) < 0.35) {
+          smoothY = rawY;
+          updateScrollMotion(smoothY, window.innerHeight || 810, 0);
+          scrubRaf = null;
           return;
         }
-        window.scrollTo(0, currentY);
-        updateScrollMotion(currentY, window.innerHeight || 810);
-        wheelRaf = requestAnimationFrame(stepScroll);
+        updateScrollMotion(smoothY, window.innerHeight || 810, rawY - smoothY);
+        scrubRaf = requestAnimationFrame(stepScrub);
+      }
+
+      function stepNavScroll(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - navLastTick) / 1000));
+        navLastTick = now;
+        const factor = 1 - Math.exp(-dt * 11.5);
+        navCurrentY += (navTargetY - navCurrentY) * factor;
+
+        if (Math.abs(navTargetY - navCurrentY) < 0.45) {
+          navCurrentY = navTargetY;
+          smoothY = navCurrentY;
+          window.scrollTo(0, navCurrentY);
+          updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
+          navRaf = null;
+          return;
+        }
+        smoothY = navCurrentY;
+        window.scrollTo(0, navCurrentY);
+        updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
+        navRaf = requestAnimationFrame(stepNavScroll);
       }
 
       function animateScrollTo(destY) {
-        targetY = clamp(destY, 0, getMaxScroll());
+        navTargetY = clamp(destY, 0, getMaxScroll());
+        navCurrentY = window.scrollY || 0;
+        if (scrubRaf) {
+          cancelAnimationFrame(scrubRaf);
+          scrubRaf = null;
+        }
         if (reducedMotion || window.innerWidth <= 768) {
-          currentY = targetY;
-          window.scrollTo(0, currentY);
-          updateScrollMotion(currentY, window.innerHeight || 810);
+          navCurrentY = navTargetY;
+          smoothY = navCurrentY;
+          window.scrollTo(0, navCurrentY);
+          updateScrollMotion(navCurrentY, window.innerHeight || 810, 0);
           return;
         }
-        if (!wheelRaf) {
-          lastTick = performance.now();
-          wheelRaf = requestAnimationFrame(stepScroll);
+        if (!navRaf) {
+          navLastTick = performance.now();
+          navRaf = requestAnimationFrame(stepNavScroll);
         }
       }
 
-      window.addEventListener('wheel', (e) => {
-        if (reducedMotion || window.innerWidth <= 768 || e.ctrlKey || e.metaKey) return;
-        e.preventDefault();
-        targetY = clamp(targetY + e.deltaY, 0, getMaxScroll());
-        if (!wheelRaf) {
-          lastTick = performance.now();
-          wheelRaf = requestAnimationFrame(stepScroll);
-        }
-      }, { passive: false });
-
       window.addEventListener('scroll', () => {
-        if (!wheelRaf) {
-          currentY = window.scrollY || 0;
-          targetY = currentY;
-          updateScrollMotion(currentY, window.innerHeight || 810);
+        if (navRaf) return;
+        if (reducedMotion || window.innerWidth <= 768) {
+          smoothY = window.scrollY || 0;
+          updateScrollMotion(smoothY, window.innerHeight || 810, 0);
+          return;
+        }
+        if (!scrubRaf) {
+          scrubLastTick = performance.now();
+          scrubRaf = requestAnimationFrame(stepScrub);
         }
       }, { passive: true });
 
       const onViewportChange = () => {
-        currentY = window.scrollY || 0;
-        targetY = currentY;
+        const rawY = window.scrollY || 0;
+        smoothY = rawY;
+        navCurrentY = rawY;
+        navTargetY = rawY;
         sizeWaveCanvas();
         if (typeof activeSwell !== 'undefined' && activeSwell) {
           renderWaveLayer(performance.now());
         }
         revealVisibleBeats(window.innerHeight || 810);
-        updateScrollMotion(currentY, window.innerHeight || 810);
+        updateScrollMotion(rawY, window.innerHeight || 810, 0);
       };
 
       window.addEventListener('resize', onViewportChange);
@@ -1203,7 +1308,9 @@
       window.addEventListener('load', onViewportChange);
       document.addEventListener('DOMContentLoaded', onViewportChange);
       document.addEventListener('focusin', () => {
-        updateScrollMotion(window.scrollY || 0, window.innerHeight || 810);
+        const rawY = window.scrollY || 0;
+        smoothY = rawY;
+        updateScrollMotion(rawY, window.innerHeight || 810, 0);
       });
 
       document.querySelectorAll('a[href^="#"]').forEach((link) => {
