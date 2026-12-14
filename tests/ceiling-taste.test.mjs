@@ -482,3 +482,460 @@ test('brownfield ux-blueprint and audit-ux --baseline enforce 100% design-system
   assert.equal(surgicalRep.designPreservation.bgDeltaRgb, 0);
   assert.equal(surgicalRep.designPreservation.preservedRootVarCount, 3);
 });
+
+test('story-blueprint compiles narrative claims with plumb-line batons and rejects PPT/monotonous/placeholder beats', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-storybp-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const validOut = path.join(root, 'valid');
+  await exec(
+    process.execPath,
+    [
+      cli,
+      '--story-blueprint',
+      '--intent',
+      'MOTE-4 field instrument launch',
+      '--claims',
+      'Pocket granular field instrument,Three-second acoustic captures,Milled 6061 aluminum specs,Batch 01 reservation',
+      '--plumb-lines',
+      '2.1,34.3,66.7',
+      '--strict',
+      '--out',
+      validOut,
+    ],
+    { timeout: 30000 }
+  );
+
+  const validBp = JSON.parse(fs.readFileSync(path.join(validOut, 'story-blueprint.json'), 'utf8'));
+  assert.equal(validBp.schemaVersion, 'designflow-story-blueprint-v1');
+  assert.equal(validBp.valid, true);
+  assert.equal(validBp.beats.length, 4);
+  assert.deepEqual(validBp.plumbLines, [2.1, 34.3, 66.7]);
+  assert.equal(validBp.keyframePromptBlocks.length, 4);
+  assert.ok(fs.existsSync(path.join(validOut, 'story-blueprint-board.png')));
+  for (let i = 1; i < validBp.beats.length; i++) {
+    assert.notEqual(validBp.beats[i].cadenceRole, validBp.beats[i - 1].cadenceRole);
+  }
+  assert.ok(validBp.beats[0].batonToNext && validBp.beats[0].batonToNext.kind);
+
+  const badBeatsFile = path.join(root, 'bad-beats.json');
+  fs.writeFileSync(
+    badBeatsFile,
+    JSON.stringify({
+      beats: [
+        { id: 's1', claim: 'Opening hook', evidenceType: 'statement-hero', cadenceRole: 'pinned-showcase', heightBand: 'balanced-85-105vh' },
+        { id: 's2', claim: 'Second hook', evidenceType: 'scrub-showcase', cadenceRole: 'pinned-showcase', heightBand: 'rigid-100vh' },
+        { id: 's3', claim: 'TODO add real claim', evidenceType: 'asymmetric-monograph', cadenceRole: 'asymmetric-split', heightBand: 'rigid-100vh' },
+        { id: 's4', claim: 'Final verdict', evidenceType: 'panoramic-colophon', cadenceRole: 'stark-verdict', heightBand: 'rigid-100vh' },
+      ],
+    })
+  );
+
+  const badOut = path.join(root, 'bad');
+  let exitCode = 0;
+  try {
+    await exec(process.execPath, [cli, '--story-blueprint', '--beats', badBeatsFile, '--strict', '--out', badOut], { timeout: 30000 });
+  } catch (err) {
+    exitCode = err.code ?? 1;
+  }
+  assert.notEqual(exitCode, 0, '--story-blueprint --strict must exit non-zero on invalid storyboard');
+  const badBp = JSON.parse(fs.readFileSync(path.join(badOut, 'story-blueprint.json'), 'utf8'));
+  assert.equal(badBp.valid, false);
+  const codes = badBp.violations.map((v) => v.code);
+  assert.ok(codes.includes('CADENCE_REPEAT_WITHOUT_INTENT'), `expected CADENCE_REPEAT_WITHOUT_INTENT, got ${codes.join(',')}`);
+  assert.ok(codes.includes('PPT_MULTI_PIN_BLUEPRINT'), `expected PPT_MULTI_PIN_BLUEPRINT, got ${codes.join(',')}`);
+  assert.ok(codes.includes('PLACEHOLDER_OR_EMPTY_CLAIM'), `expected PLACEHOLDER_OR_EMPTY_CLAIM, got ${codes.join(',')}`);
+  assert.ok(codes.includes('PPT_UNIFORM_100VH_BLUEPRINT'), `expected PPT_UNIFORM_100VH_BLUEPRINT, got ${codes.join(',')}`);
+});
+
+test('audit-scroll v2 catches mandatory scroll-snap, rigid 100vh PPT slide cadence, and broken plumb-line seams', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-ppt-trap-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const pptHtml = path.join(root, 'ppt-slidedeck.html');
+  fs.writeFileSync(
+    pptHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      html { scroll-snap-type: y mandatory; }
+      body { margin: 0; background: #fff; color: #111; font-family: sans-serif; }
+      section { height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center; scroll-snap-align: start; }
+      img { width: 220px; height: 140px; display: block; background: #222; }
+      @media (prefers-reduced-motion: reduce) { img { transform: none !important; } }
+    </style></head><body>
+      <section style="justify-content:flex-start;padding-left:40px;"><div><h1>Slide 1</h1><img id="i1" /></div></section>
+      <section style="justify-content:flex-start;padding-left:200px;"><div><h2>Slide 2</h2><p>Rigid deck frame</p></div></section>
+      <section style="justify-content:flex-start;padding-left:380px;"><div><h2>Slide 3</h2><p>No plumb continuity</p></div></section>
+      <section style="justify-content:flex-start;padding-left:560px;"><div><h2>Slide 4</h2><p>Closing slide</p></div></section>
+      <script>
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          document.getElementById('i1').style.transform = 'translate3d(0,' + Math.round(-sy * 0.02) + 'px,0)';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const outDir = path.join(root, 'ppt-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', pptHtml, '--steps', '4', '--size', '1440x810', '--out', outDir], { timeout: 45000 });
+  const rep = JSON.parse(fs.readFileSync(path.join(outDir, 'scroll-audit.json'), 'utf8'));
+  assert.equal(rep.schemaVersion, 'ceiling-scroll-audit-v2');
+  assert.equal(rep.scrollPass, false);
+  assert.equal(rep.antiPptAudit.antiPptPass, false);
+  assert.equal(rep.plumbLineAudit.plumbContinuityPass, false);
+  const antiCodes = rep.antiPptAudit.violations.map((v) => v.code);
+  assert.ok(antiCodes.includes('PPT_MANDATORY_SCROLL_SNAP'), `expected PPT_MANDATORY_SCROLL_SNAP, got ${antiCodes.join(',')}`);
+  assert.ok(antiCodes.includes('PPT_RIGID_100VH_SLIDES'), `expected PPT_RIGID_100VH_SLIDES, got ${antiCodes.join(',')}`);
+  assert.equal(rep.plumbLineAudit.violationCode, 'PLUMB_LINE_DISCONTINUITY');
+});
+
+test('audit-scroll v2 passes editorial web page with shared plumb lines and varied section heights and emits seam-filmstrip', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-editorial-scroll-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const edHtml = path.join(root, 'editorial.html');
+  fs.writeFileSync(
+    edHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      :root { --plumb-l: 5%; --plumb-m1: 35%; }
+      body { margin: 0; background: #fff; color: #111; font-family: sans-serif; }
+      section, footer { padding-left: var(--plumb-l); padding-right: 5%; position: relative; }
+      .b1 { min-height: 760px; padding-top: 48px; padding-bottom: 48px; }
+      .b2 { min-height: 980px; padding-top: 56px; padding-bottom: 56px; display: grid; grid-template-columns: 30% 1fr; }
+      .b3 { min-height: 560px; padding-top: 48px; padding-bottom: 48px; }
+      img { width: 320px; height: 220px; display: block; background: #141414; }
+      @media (prefers-reduced-motion: reduce) { img { transform: none !important; } }
+    </style></head><body>
+      <section class="b1" id="hero"><h1>Editorial Horizon</h1><p>Fluid asymmetric rhythm.</p><img id="m1" /></section>
+      <section class="b2" id="evidence"><h2>Evidence</h2><div><p>Aligned onto shared 35% plumb column and 5% margin.</p><img id="m2" /></div></section>
+      <footer class="b3" id="colophon"><h2>Colophon</h2><p>Closing specification.</p></footer>
+      <script>
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          document.getElementById('m2').style.transform = 'translate3d(0,' + Math.round(-sy * 0.03) + 'px,0)';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const outDir = path.join(root, 'ed-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', edHtml, '--steps', '4', '--size', '1440x810', '--strict', '--out', outDir], { timeout: 45000 });
+  const rep = JSON.parse(fs.readFileSync(path.join(outDir, 'scroll-audit.json'), 'utf8'));
+  assert.equal(rep.schemaVersion, 'ceiling-scroll-audit-v2');
+  assert.equal(rep.scrollPass, true);
+  assert.equal(rep.antiPptAudit.antiPptPass, true);
+  assert.equal(rep.plumbLineAudit.plumbContinuityPass, true);
+  assert.ok(rep.seamAudit.seamCount === 2, `expected 2 seams, got ${rep.seamAudit.seamCount}`);
+  assert.ok(rep.seamFilmstripPath && fs.existsSync(rep.seamFilmstripPath), 'seam-filmstrip.png must exist');
+});
+
+test('story-blueprint compiles motionContract and keyframe-board --story-blueprint dispatches to cmdKeyframeBoard', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v06-motion-bp-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const storyOut = path.join(root, 'story');
+  await exec(
+    process.execPath,
+    [
+      cli,
+      '--story-blueprint',
+      '--intent', 'Motion-locked hardware launch',
+      '--claims', 'Hero anchor,Triptych proof,Monograph core,Closing allocation',
+      '--plumb-lines', '2.1,34.3,66.7',
+      '--idle-loop', 'ticker-only',
+      '--strict',
+      '--out', storyOut,
+    ],
+    { timeout: 30000 }
+  );
+
+  const storyJsonPath = path.join(storyOut, 'story-blueprint.json');
+  const storyBp = JSON.parse(fs.readFileSync(storyJsonPath, 'utf8'));
+  assert.equal(storyBp.valid, true);
+  assert.equal(storyBp.motionContract.idleLoopPolicy, 'ticker-only');
+  assert.equal(storyBp.motionContract.forbidIdleMediaBreathe, true);
+
+  const kfDir = path.join(root, 'raw');
+  fs.mkdirSync(kfDir, { recursive: true });
+  writePng(path.join(kfDir, 's1.png'), 320, 180, (x, y, w, h) => (x > w * 0.33 && x < w * 0.67 && y > h * 0.25 && y < h * 0.75 ? [210, 214, 216, 255] : [249, 248, 246, 255]));
+  const kbOut = path.join(root, 'kb');
+  await exec(process.execPath, [cli, '--keyframe-board', '--keyframes', kfDir, '--story-blueprint', storyJsonPath, '--out', kbOut], { timeout: 30000 });
+  const kbRep = JSON.parse(fs.readFileSync(path.join(kbOut, 'keyframes-report.json'), 'utf8'));
+  assert.equal(kbRep.schemaVersion, 'ceiling-keyframes-v1');
+  assert.deepEqual(kbRep.plumbLines, [2.1, 34.3, 66.7]);
+});
+
+test('audit-scroll catches unauthorized infinite idle media breathe animation and passes ticker-only contract', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v06-lock-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const storyFile = path.join(root, 'story-blueprint.json');
+  fs.writeFileSync(
+    storyFile,
+    JSON.stringify({
+      schemaVersion: 'designflow-story-blueprint-v1',
+      valid: true,
+      plumbLines: [5, 35],
+      motionContract: { idleLoopPolicy: 'ticker-only', forbidIdleMediaBreathe: true },
+    })
+  );
+
+  const fakeBreatheHtml = path.join(root, 'fake-breathe.html');
+  fs.writeFileSync(
+    fakeBreatheHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      :root { --plumb-l: 5%; --plumb-m1: 35%; }
+      body { margin: 0; background: #fff; color: #111; font-family: sans-serif; }
+      section { padding: 48px 5%; position: relative; }
+      .b1 { min-height: 760px; } .b2 { min-height: 920px; } .b3 { min-height: 580px; }
+      @keyframes fakeBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+      .hero-breathe { animation: fakeBreathe 3s ease-in-out infinite; width: 320px; height: 220px; }
+      img { width: 320px; height: 220px; display: block; background: #141414; }
+      @media (prefers-reduced-motion: reduce) { .hero-breathe, img { animation: none !important; transform: none !important; } }
+    </style></head><body>
+      <section class="b1" id="hero"><h1>Hero</h1><div class="hero-breathe"><img id="m1" /></div></section>
+      <section class="b2" id="evidence"><h2>Evidence</h2><img id="m2" /></section>
+      <section class="b3" id="colophon"><h2>Colophon</h2></section>
+      <script>
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          document.getElementById('m2').style.transform = 'translate3d(0,' + Math.round(-sy * 0.03) + 'px,0)';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const badOut = path.join(root, 'bad-out');
+  let badCode = 0;
+  try {
+    await exec(process.execPath, [cli, '--audit-scroll', '--html', fakeBreatheHtml, '--steps', '3', '--size', '1440x810', '--story-blueprint', storyFile, '--strict', '--out', badOut], { timeout: 45000 });
+  } catch (err) {
+    badCode = err.code ?? 1;
+  }
+  assert.notEqual(badCode, 0, '--audit-scroll --strict must block fake idle media breathe loop');
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(badRep.motionContractAudit.motionContractPass, false);
+  assert.ok(badRep.motionContractAudit.violations.some((v) => v.code === 'MOTION_IDLE_MEDIA_BREATHE'));
+
+  const validTickerHtml = path.join(root, 'valid-ticker.html');
+  fs.writeFileSync(
+    validTickerHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      :root { --plumb-l: 5%; --plumb-m1: 35%; }
+      body { margin: 0; background: #fff; color: #111; font-family: sans-serif; }
+      section { padding: 48px 5%; position: relative; }
+      .b1 { min-height: 760px; } .b2 { min-height: 920px; } .b3 { min-height: 580px; }
+      @keyframes tickerGlide { 0% { transform: translate3d(0,0,0); } 100% { transform: translate3d(-50%,0,0); } }
+      .ticker-track { display: inline-block; animation: tickerGlide 24s linear infinite; }
+      img { width: 320px; height: 220px; display: block; background: #141414; }
+      @media (prefers-reduced-motion: reduce) { .ticker-track, img { animation: none !important; transform: none !important; } }
+    </style></head><body>
+      <section class="b1" id="hero"><div style="overflow:hidden;"><span class="ticker-track" data-motion-role="ticker">EDITORIAL TICKER · EDITORIAL TICKER</span></div><h1>Hero</h1><img id="m1" /></section>
+      <section class="b2" id="evidence"><h2>Evidence</h2><img id="m2" /></section>
+      <section class="b3" id="colophon"><h2>Colophon</h2></section>
+      <script>
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          document.getElementById('m2').style.transform = 'translate3d(0,' + Math.round(-sy * 0.03) + 'px,0)';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const okOut = path.join(root, 'ok-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', validTickerHtml, '--steps', '3', '--size', '1440x810', '--story-blueprint', storyFile, '--strict', '--out', okOut], { timeout: 45000 });
+  const okRep = JSON.parse(fs.readFileSync(path.join(okOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(okRep.scrollPass, true);
+  assert.equal(okRep.motionContractAudit.motionContractPass, true);
+});
+
+test('floor-gate ignores .ceiling subdirectory and accepts quiet-editorial scroll-audit when idleLoopPolicy=forbid', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v06-floor-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(path.join(siteDir, '.ceiling'), { recursive: true });
+  writePng(path.join(siteDir, '.ceiling', 'bogus_void.png'), 400, 300, (x, y, w, h) => (y < h * 0.25 || y > h * 0.75 ? [20, 20, 20, 255] : [255, 255, 255, 255]));
+  writePng(path.join(siteDir, 'plate.png'), 340, 220, () => [28, 28, 28, 255]);
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Quiet Editorial Motion Test</title>
+    <style>
+      :root { --plumb-l: 5%; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:#FFFFFF; color:#111111; font-family:"Segoe UI",sans-serif; word-break:keep-all; overflow-x:clip; }
+      header { display:flex; justify-content:space-between; align-items:center; padding:18px 5%; border-bottom:1px solid #e5e5e5; }
+      a, button { min-height:44px; display:inline-flex; align-items:center; padding:0 12px; color:#111; background:#fff; border:1px solid #111; text-decoration:none; }
+      a:focus-visible, button:focus-visible { outline:2px solid #FF2400; outline-offset:3px; }
+      section { padding:48px 5%; }
+      .b1 { min-height:760px; } .b2 { min-height:920px; } .b3 { min-height:580px; }
+      h1 { font-size:clamp(42px, 5vw, 72px); margin:0 0 18px; }
+      p { font-size:16px; line-height:1.65; max-width:46ch; color:#333; }
+      img { width:340px; max-width:100%; height:220px; display:block; background:#1c1c1c; }
+      @media (prefers-reduced-motion: reduce) { img { transform:none !important; } }
+    </style></head><body>
+      <header><a href="#evidence">MONOGRAPH</a><button type="button">Inspect</button></header>
+      <section class="b1" id="hero"><h1>Quiet Editorial</h1><p>Zero idle breathing loops.</p><img id="m1" src="plate.png" alt="Quiet editorial hero plate" /></section>
+      <section class="b2" id="evidence"><h2>Scroll Proof</h2><img id="m2" src="plate.png" alt="Scroll evidence plate" /></section>
+      <section class="b3" id="colophon"><h2>Colophon</h2><p>Aligned onto shared axis.</p></section>
+      <script>
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          document.getElementById('m2').style.transform = 'translate3d(0,' + Math.round(-sy * 0.03) + 'px,0)';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const storyJson = path.join(root, 'story-blueprint.json');
+  fs.writeFileSync(
+    storyJson,
+    JSON.stringify({
+      schemaVersion: 'designflow-story-blueprint-v1',
+      valid: true,
+      plumbLines: [5],
+      motionContract: { idleLoopPolicy: 'forbid', forbidIdleMediaBreathe: true },
+    })
+  );
+
+  const scrollOut = path.join(root, 'scroll-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(siteDir, 'index.html'), '--steps', '3', '--size', '1440x810', '--story-blueprint', storyJson, '--strict', '--out', scrollOut], { timeout: 45000 });
+
+  const floorOut = path.join(root, 'floor-out');
+  await exec(
+    process.execPath,
+    [
+      cli,
+      '--floor-gate',
+      '--target-dir', siteDir,
+      '--story-blueprint', storyJson,
+      '--scroll-audit', path.join(scrollOut, 'scroll-audit.json'),
+      '--motion',
+      '--strict',
+      '--out', floorOut,
+    ],
+    { timeout: 60000 }
+  );
+
+  const floorRep = JSON.parse(fs.readFileSync(path.join(floorOut, 'floor-report.json'), 'utf8'));
+  assert.equal(floorRep.floorPass, true);
+  assert.equal(floorRep.slopCriticalCount, 0);
+  assert.equal(floorRep.motionMode, 'quiet-editorial-scroll-verified');
+  assert.ok(floorRep.rMotion >= 80, `expected rMotion >= 80, got ${floorRep.rMotion}`);
+});
+
+test('decompile-motion extracts fixed-chrome-center-reel archetype, top ticker, and infinite-scroll DNA from local HTML', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v07-motion-decompile-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const refHtml = path.join(root, 'candela-like.html');
+  const plates = Array.from({ length: 16 }, (_, i) => {
+    const h = i % 2 === 0 ? 420 : 280;
+    return `<figure><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='360' height='${h}'><rect width='360' height='${h}' fill='%23D9E0E0'/></svg>" alt="Plate ${(i % 8) + 1}" /></figure>`;
+  }).join('');
+
+  fs.writeFileSync(
+    refHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      body { margin:0; background:#fbfaf8; color:#121211; font-family:Georgia,serif; }
+      .chrome { position:fixed; inset:0; pointer-events:none; z-index:10; }
+      @keyframes pasar { 0% { transform: translate3d(0,0,0); } 100% { transform: translate3d(-50%,0,0); } }
+      .marq { position:fixed; top:5px; left:0; right:0; overflow:hidden; margin:0; }
+      .tira { display:inline-block; white-space:nowrap; animation:pasar 24s linear infinite; }
+      nav { position:fixed; top:50%; left:2.1%; right:2.1%; display:flex; justify-content:space-between; }
+      h1 { position:fixed; bottom:24px; left:2.1%; margin:0; font-size:48px; }
+      #col { width:34%; margin:0 auto; padding-top:40px; display:flex; flex-direction:column; gap:12px; }
+      figure { margin:0; }
+      img { width:100%; display:block; }
+    </style></head><body>
+      <div class="chrome">
+        <p class="marq"><span class="tira">Editorial reference continuous top marquee · Editorial reference continuous top marquee</span></p>
+        <nav><span>Info · Services · Clients</span><span>hello@studio.test</span></nav>
+        <h1><span>S</span><span>t</span><span>u</span><span>d</span><span>i</span><span>o</span><span>.</span></h1>
+      </div>
+      <div id="col">${plates}</div>
+    </body></html>`
+  );
+
+  const outDir = path.join(root, 'motion-out');
+  await exec(process.execPath, [cli, '--decompile-motion', '--url', refHtml, '--size', '1280x800', '--out', outDir], { timeout: 45000 });
+
+  const mb = JSON.parse(fs.readFileSync(path.join(outDir, 'motion-blueprint.json'), 'utf8'));
+  assert.equal(mb.schemaVersion, 'designflow-motion-blueprint-v1');
+  assert.equal(mb.scrollArchetype, 'fixed-chrome-center-reel');
+  assert.equal(mb.recommendedIdleLoopPolicy, 'ticker-only');
+  assert.equal(mb.topTicker.hasTopTicker, true);
+  assert.equal(mb.topTicker.transparentOverlay, true);
+  assert.equal(mb.fixedChrome.fixedNav, true);
+  assert.equal(mb.fixedChrome.fixedWordmark, true);
+  assert.equal(mb.scrollingMedia.isCenteredSingleColumn, true);
+  assert.equal(mb.scrollingMedia.hasInfiniteScrollLoop, true);
+  assert.equal(mb.hasTypewriterIntro, true);
+  assert.ok(fs.existsSync(mb.sheetPath), 'motion-decompile-sheet.png must exist');
+});
+
+test('story-blueprint --motion-blueprint inherits scrollArchetype and audit-scroll passes fixed-chrome-center-reel cleanly', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v07-reel-audit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const mbPath = path.join(root, 'motion-blueprint.json');
+  fs.writeFileSync(
+    mbPath,
+    JSON.stringify({
+      schemaVersion: 'designflow-motion-blueprint-v1',
+      scrollArchetype: 'fixed-chrome-center-reel',
+      recommendedIdleLoopPolicy: 'ticker-only',
+      fixedChrome: { fixedNav: true, fixedWordmark: true, fixedTopTicker: true, fixedBottomColophon: true },
+      scrollingMedia: { hasInfiniteScrollLoop: true },
+    })
+  );
+
+  const storyOut = path.join(root, 'story');
+  await exec(
+    process.execPath,
+    [
+      cli,
+      '--story-blueprint',
+      '--intent', 'Fixed chrome center reel test',
+      '--claims', 'Hero anchor,Extraction reel,Thermal core,Closing allocation',
+      '--plumb-lines', '2.1,34.3,66.7',
+      '--motion-blueprint', mbPath,
+      '--strict',
+      '--out', storyOut,
+    ],
+    { timeout: 30000 }
+  );
+
+  const storyBp = JSON.parse(fs.readFileSync(path.join(storyOut, 'story-blueprint.json'), 'utf8'));
+  assert.equal(storyBp.motionContract.scrollArchetype, 'fixed-chrome-center-reel');
+  assert.equal(storyBp.motionContract.idleLoopPolicy, 'ticker-only');
+  assert.equal(storyBp.motionContract.hasInfiniteScrollLoop, true);
+
+  const reelHtml = path.join(root, 'reel.html');
+  fs.writeFileSync(
+    reelHtml,
+    `<!doctype html><html><head><meta charset="utf-8" /><style>
+      :root { --plumb-l: 2.1%; --plumb-m1: 34.3%; --plumb-m2: 66.7%; }
+      body { margin:0; background:#F6F5F3; color:#121211; font-family:Georgia,serif; }
+      @keyframes tickerGlide { 0% { transform:translate3d(0,0,0); } 100% { transform:translate3d(-50%,0,0); } }
+      .ticker-track { display:inline-block; white-space:nowrap; animation:tickerGlide 28s linear infinite; }
+      section { padding:48px 2.1%; }
+      .b1 { min-height:760px; } .b2 { min-height:920px; } .b3 { min-height:600px; }
+      .col-center { margin-left:32.2%; width:33.3%; }
+      img { width:100%; height:260px; display:block; background:#D9E0E0; }
+      @media (prefers-reduced-motion: reduce) { .ticker-track, img { animation:none !important; } }
+    </style></head><body data-scroll-archetype="fixed-chrome-center-reel">
+      <div style="overflow:hidden;"><span class="ticker-track" data-motion-role="ticker">REEL TICKER · REEL TICKER</span></div>
+      <section class="b1" id="hero"><h1>Hero</h1><div class="col-center"><img alt="Cut 1" /></div></section>
+      <section class="b2" id="reel"><h2>Reel</h2><div class="col-center"><img alt="Cut 2" /></div></section>
+      <section class="b3" id="close"><h2>Closing</h2><div class="col-center"><img alt="Cut 3" /></div></section>
+    </body></html>`
+  );
+
+  const auditOut = path.join(root, 'audit');
+  await exec(
+    process.execPath,
+    [cli, '--audit-scroll', '--html', reelHtml, '--steps', '4', '--size', '1440x810', '--story-blueprint', path.join(storyOut, 'story-blueprint.json'), '--strict', '--out', auditOut],
+    { timeout: 45000 }
+  );
+  const auditRep = JSON.parse(fs.readFileSync(path.join(auditOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(auditRep.scrollPass, true);
+  assert.equal(auditRep.rScrollCraft, 100);
+  assert.equal(auditRep.motionContractAudit.motionContractPass, true);
+});

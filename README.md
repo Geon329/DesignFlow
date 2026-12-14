@@ -1,12 +1,12 @@
-# DesignFlow — UX Cognitive Budget × Floor × Ceiling Web Design Harness (`v0.4.0`)
+# DesignFlow — UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Floor × Ceiling Web Design Harness (`v0.7.0`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
-**DesignFlow**는 에이전트 기반 웹·웹앱 디자인에서 발생하는 세 가지 구조적 문제를 제1원칙으로 해결하는 독립 실행형 하네스입니다.
+**DesignFlow**는 에이전트 기반 웹·웹앱 디자인에서 발생하는 구조적 문제를 제1원칙으로 해결하는 무의존성 독립 실행형 하네스입니다.
 
-1. **UX 인지 과부하 (`--ux-blueprint` + `--audit-ux`)**: DB 컬럼과 기능을 첫 화면에 다 쏟지 않고 **`L1 (0.5초 · 1지표+1행동) → L2 (3초 · <=4 요약) → L3 (드로어·모달·접기)`** 로 먼저 감량한 뒤 CDP로 정량 검증합니다.
-2. **상한선 미감 (`Ceiling-Taste Engine`)**: HTML/CSS를 먼저 짜지 않고 **Visual-First Keyframe**과 **10% 좌표 그리드 + 1:1 Optical Diff**로 S티어 레퍼런스의 여백·비율·모션을 잠급니다.
-3. **하한선 공학 게이트 (`OpenGestalt CDP Floor`, 내장됨)**: 헤드리스 Chrome CDP 기반으로 코드 위생(`--check-code`), DOM·포커스 링(`--audit-dom`), AI 슬롭 차단(`--slop-gate`), 클릭·모션 델타(`--audit-motion`), 멀티 줌(`--audit-scroll`)을 결정론적으로 통과시킵니다.
+1. **UX 인지 과부하 & 논리적 스토리보드 (`--ux-blueprint` · `--story-blueprint` · `--audit-ux`)**: `task-tool`에서는 **`L1 (0.5초 · 1지표+1행동) → L2 (3초 · <=4 요약) → L3 (드로어·모달·접기)`** 로 감량하고, `narrative-funnel`에서는 시각 스타일 봉인 없이 **`1 Beat = 1 Claim` + 공유 수직 기준선(Plumb Line) + 웹식 이음새 바통**을 먼저 잠급니다.
+2. **상한선 미감 (`Ceiling-Taste Engine`)**: HTML/CSS를 먼저 짜지 않고 **Visual-First Keyframe**과 **10% 좌표 그리드(·Plumb Line) + 1:1 Optical Diff**로 S티어 레퍼런스의 여백·비율·모션을 잠급니다.
+3. **하한선 공학 & 안티-PPT 게이트 (`OpenGestalt CDP Floor` + `--audit-scroll` v2)**: 헤드리스 Chrome CDP 기반으로 코드 위생(`--check-code`), DOM·포커스 링(`--audit-dom`), AI 슬롭 차단(`--slop-gate`), **섹션 이음새(Seam)·수직 기준선 연속성·안티-PPT 스크롤 게이트(`--audit-scroll`)**를 결정론적으로 통과시킵니다.
 
 ---
 
@@ -49,24 +49,26 @@ npm run install-skill
 
 ## 4. 단계별 워크플로우 (CLI 레퍼런스)
 
-### Stage 0A — UX 정보 감량 & 동선 설계 (`--ux-blueprint`)
+### Stage 0A — UX 정보 감량 (`--ux-blueprint`) & 논리적 스토리보드 + 모션 계약 (`--story-blueprint`)
 ```powershell
 node scripts/ceiling-taste.mjs --ux-blueprint --profile task-tool --mode brownfield --intent "자산록 대시보드" --features "총 순자산,자산 배분,보유종목 표,거래 등록 폼,CSV 가져오기" --out .ceiling/stage0-ux
+node scripts/ceiling-taste.mjs --story-blueprint --intent "제품 런치 내러티브" --claims "핵심 선언,현장 포착 트립틱,정밀 사양 모노그래프,배치 예약" --plumb-lines "2.1,34.3,66.7" --idle-loop forbid --strict --out .ceiling/stage0-story
 ```
 
 ### Stage 0~3 — 레퍼런스 수집, 공간 역컴파일, 키프레임 잠금, 광학 비교
 ```powershell
 node scripts/ceiling-taste.mjs --harvest --domain "product,architecture,branding" --count 8 --out .ceiling/stage0-harvest
-node scripts/ceiling-taste.mjs --decompile --space-ref <targetImg> --harvest-file .ceiling/stage0-harvest/harvest.json --out .ceiling/stage1-decompile
-node scripts/ceiling-taste.mjs --keyframe-board --keyframes .ceiling/stage2-keyframes/raw --blueprint .ceiling/stage1-decompile/blueprint.json --out .ceiling/stage2-keyframes
+node scripts/ceiling-taste.mjs --decompile --space-ref <targetImg> --harvest-file .ceiling/stage0-harvest/harvest.json --live-url https://candelaoffice.com/ --out .ceiling/stage1-decompile
+node scripts/ceiling-taste.mjs --decompile-motion --url https://candelaoffice.com/ --out .ceiling/stage1-motion
+node scripts/ceiling-taste.mjs --keyframe-board --keyframes .ceiling/stage2-keyframes/raw --blueprint .ceiling/stage1-decompile/blueprint.json --story-blueprint .ceiling/stage0-story/story-blueprint.json --out .ceiling/stage2-keyframes
 node scripts/ceiling-taste.mjs --optical-diff --target <approvedSectionImg> --html ./index.html --section "#field-notes" --size 1440x810 --out .ceiling/stage3-diff
 ```
 
-### Stage 3.5 & 4 — 스크롤/멀티줌 + UX 인지부하(·디자인 보존) + CDP 공학 게이트
+### Stage 3.5 & 4 — 이음새·Plumb-Line·안티-PPT 스크롤 감사 + UX 인지부하 + CDP 공학 게이트
 ```powershell
 node scripts/ceiling-taste.mjs --audit-ux --target . --baseline <원본경로> --profile task-tool --strict --out .ceiling/stage4-ux
-node scripts/ceiling-taste.mjs --audit-scroll --html ./index.html --steps 7 --size 1440x810 --strict --out .ceiling/stage4-scroll-motion
-node scripts/ceiling-taste.mjs --floor-gate --target-dir . --out .ceiling/stage4-floor --motion --strict
+node scripts/ceiling-taste.mjs --audit-scroll --html ./index.html --steps 7 --size 1440x810 --story-blueprint .ceiling/stage0-story/story-blueprint.json --strict --out .ceiling/stage4-scroll-motion
+node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ceiling/stage0-story/story-blueprint.json --scroll-audit .ceiling/stage4-scroll-motion/scroll-audit.json --out .ceiling/stage4-floor --motion --strict
 ```
 
 ---
@@ -77,4 +79,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --out .ceiling/stage4
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — UX Blueprint · UX Audit · Brownfield 디자인 보존 게이트 포함 총 10개 테스트)
+(`tests/ceiling-taste.test.mjs` — UX Blueprint · Story Blueprint · Motion Contract Lock · Live CDP Motion Decompiler · UX Audit · Brownfield 디자인 보존 · Seam/Plumb-Line/Anti-PPT Scroll Audit 포함 총 18개 테스트)

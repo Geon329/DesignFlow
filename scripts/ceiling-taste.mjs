@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.7.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
- * Combines a Visual-First Ceiling Aesthetic Engine with OpenGestalt's
- * deterministic Chrome CDP Engineering Floor Gate:
- *   --ux-blueprint    Partition features L1->L2->L3 [--mode greenfield|brownfield]
- *   --audit-ux        CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
- *   --harvest         Harvest real S-tier references onto a Recognition Board
- *   --decompile       Extract spatial skeleton, Mood C color share & craft rules
- *   --keyframe-board  Score visual keyframes against blueprint + emit 10% ruler grids
- *   --optical-diff    Compare live HTML render vs target keyframe (2x2 Ghost + Heatmap + Over-framing)
- *   --floor-gate      Run OpenGestalt CDP engineering floor gates (ignoring R_pixel)
- *   --install-skill   Install SKILL.md + scripts cleanly (Windows-safe copyDirSafeSync)
+ * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Logical Storyboard
+ * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
+ *   --ux-blueprint     Partition task-tool features L1->L2->L3 [--mode greenfield|brownfield]
+ *   --story-blueprint  Compile & validate narrative-funnel 1-claim beats, plumb lines, batons & motionContract
+ *   --audit-ux         CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
+ *   --harvest          Harvest real S-tier references onto a Recognition Board
+ *   --decompile        Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
+ *   --decompile-motion Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
+ *   --keyframe-board   Score visual keyframes against blueprint + emit 10% ruler & plumb grids
+ *   --optical-diff     Compare live HTML render vs target keyframe (2x2 Ghost + Heatmap + Over-framing)
+ *   --audit-scroll     Seam-targeted scroll, cross-section plumb-line, anti-PPT & motionContract lock gate
+ *   --floor-gate       Run OpenGestalt CDP engineering floor gates (ignoring R_pixel)
+ *   --install-skill    Install SKILL.md + scripts cleanly (Windows-safe copyDirSafeSync)
  */
 
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -321,6 +324,151 @@ async function withStaticServer(targetArg, fn, { injectMap = {}, htmlTransformer
   } finally {
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+async function withCdpPage(targetUrl, fn, { width = 1440, height = 810, timeoutMs = 40000, settleMs = 1200 } = {}) {
+  const browser = findBrowser();
+  const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'ceiling-cdp-'));
+  let proc = null;
+  let ws = null;
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const launchTimer = setTimeout(() => reject(new Error('CDP Chrome launch timeout')), 14000);
+      proc = spawn(
+        browser,
+        [
+          '--headless=new',
+          '--disable-gpu',
+          '--no-sandbox',
+          '--hide-scrollbars',
+          '--no-proxy-server',
+          '--allow-file-access-from-files',
+          `--window-size=${width},${height}`,
+          `--user-data-dir=${tmpProfile}`,
+          '--remote-debugging-port=0',
+          'about:blank',
+        ],
+        { stdio: ['ignore', 'ignore', 'pipe'], detached: os.platform() !== 'win32' }
+      );
+      let errBuf = '';
+      proc.stderr.on('data', (chunk) => {
+        errBuf += chunk.toString();
+        const m = /DevTools listening on (ws:\/\/[^\s]+)/.exec(errBuf);
+        if (m) {
+          clearTimeout(launchTimer);
+          resolve(m[1]);
+        }
+      });
+      proc.on('exit', (code) => {
+        clearTimeout(launchTimer);
+        reject(new Error(`CDP Chrome exited early (${code})`));
+      });
+    });
+
+    const portMatch = /:(\d+)\//.exec(wsUrl);
+    const port = Number(portMatch[1]);
+    const targets = await new Promise((resolve, reject) => {
+      http.get(`http://127.0.0.1:${port}/json/list`, (res) => {
+        const ch = [];
+        res.on('data', (c) => ch.push(c));
+        res.on('end', () => {
+          try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8'))); } catch (e) { reject(e); }
+        });
+      }).on('error', reject);
+    });
+    const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (!pageTarget) throw new Error('No CDP page target found');
+
+    return await new Promise((resolve, reject) => {
+      ws = new globalThis.WebSocket(pageTarget.webSocketDebuggerUrl);
+      let nextId = 1;
+      const pending = new Map();
+      const loadWaiters = [];
+      const sessionTimer = setTimeout(() => {
+        try { ws?.close(); } catch {}
+        reject(new Error(`CDP session timeout for ${targetUrl}`));
+      }, timeoutMs);
+
+      const send = (method, params = {}) =>
+        new Promise((res, rej) => {
+          const id = nextId++;
+          pending.set(id, { res, rej });
+          ws.send(JSON.stringify({ id, method, params }));
+        });
+
+      ws.addEventListener('message', (ev) => {
+        const msg = JSON.parse(String(ev.data));
+        if (msg.id && pending.has(msg.id)) {
+          const p = pending.get(msg.id);
+          pending.delete(msg.id);
+          if (msg.error) p.rej(new Error(msg.error.message));
+          else p.res(msg.result);
+        } else if (msg.method === 'Page.loadEventFired') {
+          while (loadWaiters.length) loadWaiters.shift()();
+        }
+      });
+      ws.addEventListener('error', (err) => {
+        clearTimeout(sessionTimer);
+        reject(err instanceof Error ? err : new Error('CDP WebSocket error'));
+      });
+      ws.addEventListener('open', async () => {
+        try {
+          await send('Page.enable');
+          await send('Runtime.enable');
+          await send('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          const loaded = new Promise((res) => {
+            const t = setTimeout(res, 7500);
+            loadWaiters.push(() => {
+              clearTimeout(t);
+              res();
+            });
+          });
+          await send('Page.navigate', { url: targetUrl });
+          await loaded;
+          await new Promise((r) => setTimeout(r, settleMs));
+
+          const evalJs = async (expression) => {
+            const res = await send('Runtime.evaluate', {
+              expression: `(async () => { return (${expression}); })()`,
+              awaitPromise: true,
+              returnByValue: true,
+            });
+            if (res?.exceptionDetails) {
+              throw new Error(res.exceptionDetails.text || 'CDP eval error');
+            }
+            return res?.result?.value;
+          };
+          const capturePng = async (outPngPath) => {
+            ensureDir(path.dirname(outPngPath));
+            const shot = await send('Page.captureScreenshot', { format: 'png' });
+            fs.writeFileSync(outPngPath, Buffer.from(shot.data, 'base64'));
+            return outPngPath;
+          };
+
+          const result = await fn({ send, evalJs, capturePng });
+          clearTimeout(sessionTimer);
+          resolve(result);
+        } catch (err) {
+          clearTimeout(sessionTimer);
+          reject(err);
+        }
+      });
+    });
+  } finally {
+    try { ws?.close(); } catch {}
+    if (proc) {
+      if (os.platform() !== 'win32' && proc.pid) {
+        try { process.kill(-proc.pid, 'SIGKILL'); } catch {}
+      }
+      try { proc.kill('SIGKILL'); } catch {}
+    }
+    try { fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
   }
 }
 
@@ -650,9 +798,15 @@ async function harvestFromMinimalGallery({ domains, query, count }) {
   for (const p of posts) {
     const imgUrl = p?._embedded?.['wp:featuredmedia']?.[0]?.source_url;
     if (!imgUrl) continue;
+    const contentHtml = String(p?.content?.rendered || '');
+    const outLinks = [...contentHtml.matchAll(/href="(https?:\/\/[^"]+)"/gi)]
+      .map((m) => m[1])
+      .filter((u) => !/minimal\.gallery|instagram\.com|twitter\.com|x\.com/i.test(u));
+    const liveUrl = p?.acf?.website || p?.acf?.url || outLinks[0] || null;
     mapped.push({
       title: decodeHtmlEntities(String(p?.title?.rendered || '').replace(/<[^>]+>/g, '').trim()) || 'Untitled',
       sourceUrl: p.link || 'https://minimal.gallery/',
+      ...(liveUrl ? { liveUrl } : {}),
       imageUrl: imgUrl,
       gallery: 'minimal.gallery',
     });
@@ -797,6 +951,7 @@ async function cmdHarvest() {
         id: `ref_${String(i + 1).padStart(2, '0')}`,
         title: c.title,
         sourceUrl: c.sourceUrl,
+        ...(c.liveUrl ? { liveUrl: c.liveUrl } : {}),
         imageUrl: c.imageUrl,
         gallery: c.gallery,
         localPath: dst,
@@ -907,28 +1062,425 @@ async function cmdHarvest() {
 // 2. --decompile: Extract Spatial Skeleton, Mood C Color Share & Craft Rules
 // ---------------------------------------------------------------------------
 
-function resolveReferenceInput(refArg, harvestJsonPath) {
+function resolveReferenceItem(refArg, harvestJsonPath) {
   if (!refArg) return null;
-  if (fs.existsSync(path.resolve(refArg))) return path.resolve(refArg);
   if (harvestJsonPath && fs.existsSync(path.resolve(harvestJsonPath))) {
     const h = JSON.parse(fs.readFileSync(path.resolve(harvestJsonPath), 'utf8'));
     const num = Number(String(refArg).replace(/^ref_0*/i, ''));
     const found = (h.items || []).find((it) => it.index === num || it.id === refArg);
-    if (found && fs.existsSync(found.localPath)) return found.localPath;
+    if (found) return found;
   }
+  return null;
+}
+
+function resolveReferenceInput(refArg, harvestJsonPath) {
+  if (!refArg) return null;
+  if (fs.existsSync(path.resolve(refArg))) return path.resolve(refArg);
+  const found = resolveReferenceItem(refArg, harvestJsonPath);
+  if (found && fs.existsSync(found.localPath)) return found.localPath;
   throw new Error(`Reference not found: ${refArg}`);
+}
+
+async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, height = 810 } = {}) {
+  ensureDir(outDir);
+  const shotPaths = [0, 1, 2, 3].map((i) => path.join(outDir, `ref_s${i}.png`));
+
+  const probe = await withStaticServer(urlOrFile, async (entryUrl) => {
+    return await withCdpPage(entryUrl, async ({ evalJs, capturePng }) => {
+      const readSnapshot = async () => evalJs(`(() => {
+        const vw = window.innerWidth || ${width};
+        const vh = window.innerHeight || ${height};
+        const docH = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+        const sy = Math.round(window.scrollY || window.pageYOffset || 0);
+
+        const landmarks = [];
+        const lmSeen = new Set();
+        const lmNodes = document.querySelectorAll('nav, header, footer, h1, [class*="chrome"] nav, [class*="chrome"] h1, [class*="chrome"] p, [class*="marq"], [data-motion-role="ticker"], .ticker-track');
+        lmNodes.forEach((el, i) => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return;
+          const r = el.getBoundingClientRect();
+          if (r.width < 12 || r.height < 6) return;
+          if (!el.dataset.dfLmId) el.dataset.dfLmId = 'lm-' + i;
+          const id = el.dataset.dfLmId;
+          if (lmSeen.has(id)) return;
+          lmSeen.add(id);
+          let hasFixedAncestor = cs.position === 'fixed';
+          let p = el.parentElement;
+          while (p && p !== document.documentElement) {
+            if (getComputedStyle(p).position === 'fixed') { hasFixedAncestor = true; break; }
+            p = p.parentElement;
+          }
+          const txt = (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 60);
+          landmarks.push({
+            id,
+            tag: el.tagName.toLowerCase(),
+            cls: typeof el.className === 'string' ? el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '',
+            isFixed: hasFixedAncestor,
+            top: +r.top.toFixed(1),
+            left: +r.left.toFixed(1),
+            width: +r.width.toFixed(1),
+            height: +r.height.toFixed(1),
+            text: txt,
+          });
+        });
+
+        const media = [];
+        const mNodes = document.querySelectorAll('figure, img, video');
+        mNodes.forEach((el, i) => {
+          if (el.tagName !== 'FIGURE' && el.closest('figure')) return;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return;
+          const r = el.getBoundingClientRect();
+          if (r.width < 40 || r.height < 40) return;
+          if (!el.dataset.dfMId) el.dataset.dfMId = 'm-' + i;
+          const innerImg = el.tagName === 'FIGURE' ? el.querySelector('img, video') : el;
+          const src = innerImg ? (innerImg.getAttribute('src') || innerImg.getAttribute('data-src') || '') : '';
+          media.push({
+            id: el.dataset.dfMId,
+            tag: el.tagName.toLowerCase(),
+            src,
+            top: +r.top.toFixed(1),
+            left: +r.left.toFixed(1),
+            width: +r.width.toFixed(1),
+            height: +r.height.toFixed(1),
+            transform: innerImg ? getComputedStyle(innerImg).transform : cs.transform,
+          });
+        });
+
+        const topTickerCandidates = [];
+        for (const el of document.querySelectorAll('body *')) {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+          const r = el.getBoundingClientRect();
+          if (r.top < -5 || r.top > 72 || r.height < 8 || r.height > 64) continue;
+          const iter = String(cs.animationIterationCount || '');
+          const animName = String(cs.animationName || 'none').trim();
+          const hasAnim = animName !== 'none' && (iter.includes('infinite') || parseFloat(cs.animationDuration) >= 8);
+          const isExplicitTicker = el.matches('[data-motion-role="ticker"], .ticker-track, .marquee-track, .tira, .marq') || /marq|ticker|tira/i.test(String(el.className || ''));
+          if (hasAnim || isExplicitTicker) {
+            const bg = cs.backgroundColor || '';
+            const hasOpaqueBg = bg && !bg.includes('0)') && bg !== 'transparent';
+            topTickerCandidates.push({
+              tag: el.tagName.toLowerCase(),
+              cls: typeof el.className === 'string' ? el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '',
+              animName,
+              left: +r.left.toFixed(1),
+              top: +r.top.toFixed(1),
+              transparentOverlay: !hasOpaqueBg,
+              text: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 64),
+            });
+          }
+        }
+
+        let hasIdleMediaLoop = false;
+        const infiniteMediaLoops = [];
+        for (const el of document.querySelectorAll('img, figure, picture, video, [class*="breathe"], [class*="float"]')) {
+          const cs = getComputedStyle(el);
+          const iter = String(cs.animationIterationCount || '');
+          const animName = String(cs.animationName || 'none').trim();
+          if (iter.includes('infinite') && animName !== 'none') {
+            hasIdleMediaLoop = true;
+            infiniteMediaLoops.push({ tag: el.tagName.toLowerCase(), animName });
+          }
+        }
+
+        let hasStickyStage = false;
+        for (const el of document.querySelectorAll('section, article, main > div, body > div')) {
+          const cs = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          if ((cs.position === 'sticky' || cs.position === 'fixed') && r.height >= vh * 0.78 && r.width >= vw * 0.85 && el.querySelector('img, figure, video')) {
+            hasStickyStage = true;
+            break;
+          }
+        }
+
+        const h1 = document.querySelector('h1');
+        const h1CharSpans = h1 ? h1.querySelectorAll('span').length : 0;
+        const hasTypewriterIntro = h1CharSpans >= 4 || Boolean(document.querySelector('[class*="cursor"], .marca .ch'));
+
+        let hoverZoomRuleCount = 0;
+        for (const sheet of document.styleSheets) {
+          try {
+            for (const rule of sheet.cssRules || []) {
+              const sel = String(rule.selectorText || '');
+              if (/:hover/i.test(sel) && /(img|figure|card|media)/i.test(sel) && /scale|transform/i.test(rule.cssText || '')) {
+                hoverZoomRuleCount++;
+              }
+            }
+          } catch {}
+        }
+
+        const srcs = media.map((m) => m.src).filter(Boolean);
+        const uniqueSrcCount = new Set(srcs).size;
+        const duplicateMediaRatio = srcs.length >= 6 && uniqueSrcCount > 0 ? +(srcs.length / uniqueSrcCount).toFixed(2) : 1;
+
+        return {
+          vw,
+          vh,
+          scrollY: sy,
+          docHeight: docH,
+          landmarks,
+          media,
+          topTickerCandidates,
+          hasIdleMediaLoop,
+          infiniteMediaLoops,
+          hasStickyStage,
+          hasTypewriterIntro,
+          hoverZoomRuleCount,
+          duplicateMediaRatio,
+        };
+      })()`);
+
+      await capturePng(shotPaths[0]);
+      const s0 = await readSnapshot();
+      await new Promise((r) => setTimeout(r, 750));
+      const s0After = await readSnapshot();
+
+      await evalJs('window.scrollBy(0, 420)');
+      await new Promise((r) => setTimeout(r, 320));
+      await capturePng(shotPaths[1]);
+      const s1 = await readSnapshot();
+
+      await evalJs('window.scrollBy(0, 780)');
+      await new Promise((r) => setTimeout(r, 320));
+      await capturePng(shotPaths[2]);
+      const s2 = await readSnapshot();
+
+      await evalJs('window.scrollBy(0, 1200)');
+      await new Promise((r) => setTimeout(r, 320));
+      await capturePng(shotPaths[3]);
+      const s3 = await readSnapshot();
+
+      return { s0, s0After, s1, s2, s3 };
+    }, { width, height });
+  });
+
+  const { s0, s0After, s1, s2, s3 } = probe;
+  const vw = s0.vw || width;
+  const vh = s0.vh || height;
+
+  // Detect ticker displacement over 750ms idle pause OR CSS marquee animation
+  let tickerMovedPx = 0;
+  for (let i = 0; i < Math.min(s0.topTickerCandidates.length, s0After.topTickerCandidates.length); i++) {
+    const d = Math.abs(s0After.topTickerCandidates[i].left - s0.topTickerCandidates[i].left);
+    if (d > tickerMovedPx) tickerMovedPx = +d.toFixed(1);
+  }
+  const hasTopTicker = s0.topTickerCandidates.length > 0 || tickerMovedPx >= 2;
+  const tickerTransparentOverlay = hasTopTicker && s0.topTickerCandidates.some((t) => t.transparentOverlay);
+
+  // Choose the cleanest non-wrapped scroll step for fixed vs moving classification
+  const pairs = [
+    { a: s0, b: s1 },
+    { a: s0, b: s2 },
+    { a: s1, b: s2 },
+  ].filter((p) => Math.abs(p.b.scrollY - p.a.scrollY) >= 120);
+  const refPair = pairs[0] || { a: s0, b: s1 };
+  const scrollDelta = Math.abs(refPair.b.scrollY - refPair.a.scrollY);
+
+  const lmByIdB = new Map(refPair.b.landmarks.map((l) => [l.id, l]));
+  const fixedItems = [];
+  for (const lA of refPair.a.landmarks) {
+    const lB = lmByIdB.get(lA.id);
+    const drift = lB ? Math.abs(lB.top - lA.top) : null;
+    if (lA.isFixed || (scrollDelta >= 120 && drift !== null && drift <= 3.5)) {
+      fixedItems.push({
+        tag: lA.tag,
+        cls: lA.cls,
+        top: lA.top,
+        left: lA.left,
+        driftPx: drift ?? 0,
+        text: lA.text,
+      });
+    }
+  }
+  const fixedChrome = {
+    fixedCount: fixedItems.length,
+    fixedTopTicker: hasTopTicker && fixedItems.some((f) => f.top <= 48),
+    fixedNav: fixedItems.some((f) => f.tag === 'nav' || (f.top > 60 && f.top < vh * 0.72)),
+    fixedWordmark: fixedItems.some((f) => f.tag === 'h1' || (f.top >= vh * 0.65 && f.left < vw * 0.4)),
+    fixedBottomColophon: fixedItems.some((f) => f.tag === 'footer' || (f.top >= vh * 0.75 && f.left >= vw * 0.5)),
+    items: fixedItems.slice(0, 12),
+  };
+
+  const mByIdB = new Map(refPair.b.media.map((m) => [m.id, m]));
+  const movingMedia = [];
+  let transformChangeCount = 0;
+  for (const mA of refPair.a.media) {
+    const mB = mByIdB.get(mA.id);
+    if (!mB) continue;
+    const dy = Math.abs(mB.top - mA.top);
+    if (mA.transform !== mB.transform) transformChangeCount++;
+    if (dy >= 80) {
+      const ratio = scrollDelta > 0 ? +(dy / scrollDelta).toFixed(3) : 1;
+      const centerPct = +(((mA.left + mA.width * 0.5) / vw) * 100).toFixed(1);
+      const widthPct = +((mA.width / vw) * 100).toFixed(1);
+      movingMedia.push({ dy: +dy.toFixed(1), scrollRatio: ratio, centerPct, widthPct });
+    }
+  }
+  const median = (arr) => {
+    if (!arr.length) return 0;
+    const sorted = [...arr].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const medianCenterPct = median(movingMedia.map((m) => m.centerPct));
+  const medianWidthPct = median(movingMedia.map((m) => m.widthPct));
+  const medianScrollRatio = median(movingMedia.map((m) => m.scrollRatio));
+  const isCenteredSingleColumn = movingMedia.length >= 2 && Math.abs(medianCenterPct - 50) <= 10 && medianWidthPct >= 18 && medianWidthPct <= 58;
+  const hasInfiniteScrollLoop = s0.scrollY > 400 || s0.duplicateMediaRatio >= 2 || (s0.docHeight > vh * 6 && s3.scrollY < s2.scrollY);
+  const hasInnerParallax = transformChangeCount > 0 || (movingMedia.length >= 2 && Math.abs(medianScrollRatio - 1) > 0.15);
+
+  const scrollingMedia = {
+    totalMediaCount: s0.media.length,
+    movingCount: movingMedia.length,
+    medianCenterPct,
+    medianWidthPct,
+    medianScrollRatio,
+    isCenteredSingleColumn,
+    hasInfiniteScrollLoop,
+    duplicateMediaRatio: s0.duplicateMediaRatio,
+    hasInnerParallax,
+    hoverZoomRuleCount: s0.hoverZoomRuleCount,
+  };
+
+  let scrollArchetype = 'static-editorial-flow';
+  if ((fixedChrome.fixedCount >= 2 || fixedChrome.fixedNav || fixedChrome.fixedWordmark) && isCenteredSingleColumn) {
+    scrollArchetype = 'fixed-chrome-center-reel';
+  } else if (s0.hasStickyStage) {
+    scrollArchetype = 'sticky-aperture-showcase';
+  } else if (hasInnerParallax) {
+    scrollArchetype = 'editorial-parallax-flow';
+  }
+
+  const recommendedIdleLoopPolicy = s0.hasIdleMediaLoop
+    ? 'ambient'
+    : hasTopTicker
+      ? 'ticker-only'
+      : 'forbid';
+
+  const motionDnaPromptBlock = [
+    `## Live Motion & Scroll Physics DNA (${scrollArchetype})`,
+    `- Scroll Archetype: ${scrollArchetype} (movingMedia=${movingMedia.length}, medianScrollRatio=${medianScrollRatio}, centerCol=${medianCenterPct}% wide=${medianWidthPct}%)`,
+    `- Chrome Locks: fixedCount=${fixedChrome.fixedCount}, fixedNav=${fixedChrome.fixedNav}, fixedWordmark=${fixedChrome.fixedWordmark}, fixedBottomColophon=${fixedChrome.fixedBottomColophon}`,
+    `- Top Ticker: hasTopTicker=${hasTopTicker} (transparentOverlay=${tickerTransparentOverlay}, moved750ms=${tickerMovedPx}px)`,
+    `- Recommended Idle Policy: ${recommendedIdleLoopPolicy} (hasIdleMediaLoop=${s0.hasIdleMediaLoop}, hasTypewriterIntro=${s0.hasTypewriterIntro}, hasInfiniteScrollLoop=${hasInfiniteScrollLoop})`,
+  ].join('\n');
+
+  // Render 2x2 Live Motion & Scroll Decompile Diagnostic Sheet
+  const sheetPath = path.join(outDir, 'motion-decompile-sheet.png');
+  const stopTitles = [
+    `S0 · INITIAL (y=${s0.scrollY}px)`,
+    `S1 · +420px (y=${s1.scrollY}px)`,
+    `S2 · +780px (y=${s2.scrollY}px)`,
+    `S3 · +1200px (y=${s3.scrollY}px)`,
+  ];
+  const framesHtml = shotPaths
+    .map((p, idx) => `<div class="shot"><img src="${fileToDataUri(p)}" alt="Stop ${idx}" /><div class="cap">${escapeHtml(stopTitles[idx])}</div></div>`)
+    .join('');
+
+  const sheetHtml = `<!doctype html><html><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px 28px; background:#0D0F14; color:#F4F3EF; font-family:-apple-system,"Segoe UI",sans-serif; }
+    .hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #262B36; padding-bottom:12px; margin-bottom:18px; }
+    .tag { font-size:11px; letter-spacing:0.08em; color:#00FFB3; font-weight:700; text-transform:uppercase; }
+    h1 { margin:4px 0 0; font-size:18px; }
+    .arch { font-family:Consolas,monospace; font-size:13px; color:#FF8457; font-weight:700; }
+    .main { display:grid; grid-template-columns:1.35fr 0.65fr; gap:18px; }
+    .shots { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .shot { background:#151820; border:1px solid #262B36; overflow:hidden; }
+    .shot img { width:100%; aspect-ratio:${width}/${height}; object-fit:cover; display:block; }
+    .cap { padding:6px 10px; font-family:Consolas,monospace; font-size:11px; color:#A7F3D0; }
+    .panel { display:grid; gap:12px; align-content:start; }
+    .box { background:#151820; border:1px solid #262B36; padding:14px; }
+    .box h2 { margin:0 0 8px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:#9CA3AF; }
+    .kv { display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-family:Consolas,monospace; font-size:12px; }
+    .kv span { color:#9CA3AF; }
+    .kv strong { color:#F9FAFB; }
+    pre { margin:0; white-space:pre-wrap; font-family:Consolas,monospace; font-size:11px; line-height:1.5; color:#D1D5DB; }
+  </style></head><body>
+    <div class="hdr">
+      <div><div class="tag">DESIGNFLOW v0.7.0 · LIVE CDP MOTION &amp; SCROLL PHYSICS DECOMPILER</div><h1>${escapeHtml(urlOrFile)}</h1></div>
+      <div class="arch">${escapeHtml(scrollArchetype)} · idle=${escapeHtml(recommendedIdleLoopPolicy)}</div>
+    </div>
+    <div class="main">
+      <div class="shots">${framesHtml}</div>
+      <div class="panel">
+        <div class="box">
+          <h2>Fixed Chrome vs Scrolling Media</h2>
+          <div class="kv">
+            <span>fixedCount</span><strong>${fixedChrome.fixedCount}</strong>
+            <span>fixedNav / Wordmark</span><strong>${fixedChrome.fixedNav} / ${fixedChrome.fixedWordmark}</strong>
+            <span>movingMedia / Ratio</span><strong>${movingMedia.length} / ${medianScrollRatio}x</strong>
+            <span>centerCol (x / w)</span><strong>${medianCenterPct}% / ${medianWidthPct}%</strong>
+            <span>infiniteLoop / dupRatio</span><strong>${hasInfiniteScrollLoop} (${s0.duplicateMediaRatio}x)</strong>
+            <span>topTicker / transparent</span><strong>${hasTopTicker} / ${tickerTransparentOverlay}</strong>
+            <span>typewriterIntro</span><strong>${s0.hasTypewriterIntro}</strong>
+            <span>innerParallax / hoverZoom</span><strong>${hasInnerParallax} / ${s0.hoverZoomRuleCount}</strong>
+          </div>
+        </div>
+        <div class="box">
+          <h2>Motion DNA Prompt Block</h2>
+          <pre>${escapeHtml(motionDnaPromptBlock)}</pre>
+        </div>
+      </div>
+    </div>
+  </body></html>`;
+  runChromeScreenshotFromHtml(sheetHtml, sheetPath, { width: 1520, height: 860, virtualTimeMs: 2200 });
+
+  const motionBlueprint = {
+    schemaVersion: 'designflow-motion-blueprint-v1',
+    createdAt: new Date().toISOString(),
+    sourceUrl: urlOrFile,
+    viewport: { width, height },
+    initialScrollY: s0.scrollY,
+    docHeight: s0.docHeight,
+    scrollArchetype,
+    recommendedIdleLoopPolicy,
+    fixedChrome,
+    scrollingMedia,
+    topTicker: {
+      hasTopTicker,
+      transparentOverlay: tickerTransparentOverlay,
+      movedPx750ms: tickerMovedPx,
+      samples: s0.topTickerCandidates.slice(0, 4),
+    },
+    hasIdleMediaLoop: s0.hasIdleMediaLoop,
+    infiniteMediaLoops: s0.infiniteMediaLoops,
+    hasTypewriterIntro: s0.hasTypewriterIntro,
+    motionDnaPromptBlock,
+    sheetPath,
+    stopShots: shotPaths,
+  };
+  const jsonPath = path.join(outDir, 'motion-blueprint.json');
+  fs.writeFileSync(jsonPath, JSON.stringify(motionBlueprint, null, 2), 'utf8');
+  return { ...motionBlueprint, jsonPath };
+}
+
+async function cmdDecompileMotion() {
+  const urlArg = getFlag('--url', getFlag('--live-url', null));
+  if (!urlArg) throw new Error('Usage: --decompile-motion --url <urlOrHtml> [--size 1440x810] --out <outDir>');
+  const sizeStr = getFlag('--size', '1440x810');
+  const [vw, vh] = sizeStr.split('x').map((n) => Math.max(320, Number(n) || 810));
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage1-motion')));
+  const result = await decompileLiveMotionViaCdp(urlArg, outDir, { width: vw, height: vh });
+  console.log(`[DECOMPILE-MOTION] archetype=${result.scrollArchetype} | idle=${result.recommendedIdleLoopPolicy} | fixed=${result.fixedChrome.fixedCount} | movingMedia=${result.scrollingMedia.movingCount} -> ${result.sheetPath}`);
+  console.log(JSON.stringify(result, null, 2));
 }
 
 async function cmdDecompile() {
   const spaceArg = getFlag('--space-ref');
-  if (!spaceArg) throw new Error('Usage: --decompile --space-ref <imgOrIndex> [--color-ref <imgOrIndex>] [--harvest-file <harvest.json>] --out <outDir>');
+  if (!spaceArg) throw new Error('Usage: --decompile --space-ref <imgOrIndex> [--color-ref <imgOrIndex>] [--harvest-file <harvest.json>] [--live-url <urlOrHtml>] [--with-motion] --out <outDir>');
   const colorArg = getFlag('--color-ref', null);
   const harvestFile = getFlag('--harvest-file', null);
+  const liveUrlFlag = getFlag('--live-url', null);
+  const withMotion = hasFlag('--with-motion');
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage1-decompile')));
   ensureDir(outDir);
 
+  const spaceItem = resolveReferenceItem(spaceArg, harvestFile);
   const spacePath = resolveReferenceInput(spaceArg, harvestFile);
   const colorPath = colorArg ? resolveReferenceInput(colorArg, harvestFile) : spacePath;
+  const resolvedLiveUrl = liveUrlFlag || (withMotion ? spaceItem?.liveUrl : null) || null;
 
   const spaceStats = await analyzeImageViaChrome(spacePath);
   const colorStats = colorPath === spacePath ? spaceStats : await analyzeImageViaChrome(colorPath);
@@ -947,12 +1499,17 @@ async function cmdDecompile() {
     `Copy Density Cap: Keep above-the-fold visible words <= 55 with high display-to-body scale tension.`,
   ];
 
+  const motionBlueprint = resolvedLiveUrl
+    ? await decompileLiveMotionViaCdp(resolvedLiveUrl, path.join(outDir, 'motion'), { width: 1440, height: 810 })
+    : null;
+
   const visualKeyframePromptBlock = [
     `## Ceiling Visual-First Keyframe Contract`,
     `- Polarity: ${polarity.toUpperCase()} canvas anchored by ${cs[0]?.hex} (${cs[0]?.sharePct}% area), secondary ${cs[1]?.hex} (${cs[1]?.sharePct}%), crisp focal highlight ${cs[2]?.hex} (${cs[2]?.sharePct}%).`,
     `- Spatial Skeleton: Place ONE dominant focal visual inside normalized box [x=${fg.x}, y=${fg.y}, w=${fg.w}, h=${fg.h}] with ~${Math.round(sk.emptySpaceRatio * 100)}% open active negative space.`,
     `- Quiet Zones to Keep Open: ${quietTxt} (do not fill with extra cards, badges, or telemetry stamps).`,
     `- Deliverable Requirement: Render a COMPLETE finished 16:10 editorial website hero composition (clean typography, minimal navigation, single focal subject, generous margin) as one cohesive graphic artwork — zero lorem ipsum, zero watermarks.`,
+    ...(motionBlueprint ? ['', motionBlueprint.motionDnaPromptBlock] : []),
   ].join('\n');
 
   // Render blueprint-overlay.png (1440x760)
@@ -1059,10 +1616,12 @@ async function cmdDecompile() {
     createdAt: new Date().toISOString(),
     spaceRefPath: spacePath,
     colorRefPath: colorPath,
+    ...(resolvedLiveUrl ? { liveUrl: resolvedLiveUrl } : {}),
     polarity,
     colorShare: cs,
     spatialSkeleton: sk,
     invariantCraftRules,
+    ...(motionBlueprint ? { motionBlueprint } : {}),
     visualKeyframePromptBlock,
     overlayPath,
   };
@@ -1092,8 +1651,9 @@ function rgbDist(rgbA, rgbB) {
 
 async function cmdKeyframeBoard() {
   const kfInput = getFlag('--keyframes');
-  if (!kfInput) throw new Error('Usage: --keyframe-board --keyframes <dirOrCsvFiles> [--blueprint <blueprint.json>] --out <outDir>');
+  if (!kfInput) throw new Error('Usage: --keyframe-board --keyframes <dirOrCsvFiles> [--blueprint <blueprint.json>] [--story-blueprint <story-blueprint.json>] --out <outDir>');
   const bpFlag = getFlag('--blueprint', null);
+  const storyFlag = getFlag('--story-blueprint', null);
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage2-keyframes')));
   const gridsDir = path.join(outDir, 'grids');
   ensureDir(gridsDir);
@@ -1129,6 +1689,12 @@ async function cmdKeyframeBoard() {
   const blueprint = bpFlag && fs.existsSync(path.resolve(bpFlag))
     ? JSON.parse(fs.readFileSync(path.resolve(bpFlag), 'utf8'))
     : null;
+  const storyBlueprint = storyFlag && fs.existsSync(path.resolve(storyFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(storyFlag), 'utf8'))
+    : null;
+  const storyPlumbLines = Array.isArray(storyBlueprint?.plumbLines)
+    ? storyBlueprint.plumbLines.map(Number).filter((n) => Number.isFinite(n) && n >= 0 && n <= 100)
+    : [];
 
   const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
   const items = [];
@@ -1167,6 +1733,9 @@ async function cmdKeyframeBoard() {
       const pct = (k + 1) * 10;
       return `<div class="hy" style="top:${pct}%;"><span>${pct}%</span></div>`;
     }).join('');
+    const plumbOverlayLines = storyPlumbLines
+      .map((pct) => `<div class="plumb" style="left:${pct}%;"><span>PLUMB ${pct}%</span></div>`)
+      .join('');
     const gridHtml = `<!doctype html><html><head><meta charset="utf-8" /><style>
       * { box-sizing: border-box; }
       body { margin: 0; background: #000; position: relative; width: 1440px; height: 810px; overflow: hidden; font-family: Consolas, monospace; }
@@ -1175,10 +1744,13 @@ async function cmdKeyframeBoard() {
       .vx span { position: absolute; top: 4px; left: 3px; font-size: 11px; background: rgba(0,0,0,0.75); color: #00FFB3; padding: 1px 4px; }
       .hy { position: absolute; left: 0; right: 0; height: 1px; background: rgba(0, 255, 179, 0.42); }
       .hy span { position: absolute; left: 4px; top: 3px; font-size: 11px; background: rgba(0,0,0,0.75); color: #00FFB3; padding: 1px 4px; }
+      .plumb { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(255, 90, 31, 0.88); z-index: 3; }
+      .plumb span { position: absolute; bottom: 6px; left: 4px; font-size: 11px; font-weight: 700; background: rgba(14,16,21,0.9); color: #FF5A1F; border: 1px solid rgba(255,90,31,0.6); padding: 1px 5px; white-space: nowrap; }
     </style></head><body>
       <img src="${uri}" alt="${escapeHtml(id)}" />
       ${rulerLinesX}
       ${rulerLinesY}
+      ${plumbOverlayLines}
     </body></html>`;
     const gridPath = path.join(gridsDir, `${safeGridId}__grid.png`);
     runChromeScreenshotFromHtml(gridHtml, gridPath, { width: 1440, height: 810, virtualTimeMs: 1800 });
@@ -1246,6 +1818,7 @@ async function cmdKeyframeBoard() {
   const report = {
     schemaVersion: 'ceiling-keyframes-v1',
     boardPath,
+    ...(storyPlumbLines.length ? { plumbLines: storyPlumbLines } : {}),
     items,
     askQuestionPayload: {
       question: '시안 이미지(Keyframe) 중 그림 자체로 가장 완성도가 높아 웹으로 이식할 시안을 골라주세요.',
@@ -1598,14 +2171,23 @@ function runEngine(cliPath, args) {
 
 async function cmdFloorGate() {
   const targetDirArg = getFlag('--target-dir');
-  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--profile editorial-showcase|product-ui] [--motion] [--strict]');
+  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--profile editorial-showcase|product-ui] [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]');
   const targetDir = path.resolve(targetDirArg);
   if (!fs.existsSync(targetDir)) throw new Error(`Target dir not found: ${targetDir}`);
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage4-floor')));
   const floorProfile = getFlag('--profile', 'editorial-showcase');
+  const storyBlueprintFlag = getFlag('--story-blueprint', null);
+  const scrollAuditFlag = getFlag('--scroll-audit', null);
   const runMotion = hasFlag('--motion');
   const strict = hasFlag('--strict');
   ensureDir(outDir);
+
+  const storyBlueprint = storyBlueprintFlag && fs.existsSync(path.resolve(storyBlueprintFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(storyBlueprintFlag), 'utf8'))
+    : null;
+  const scrollAudit = scrollAuditFlag && fs.existsSync(path.resolve(scrollAuditFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(scrollAuditFlag), 'utf8'))
+    : null;
 
   const gestaltCli = findOpenGestaltCli();
 
@@ -1615,6 +2197,7 @@ async function cmdFloorGate() {
 
   // 2. Multi-View Headless Render (1280/1440 Desktop + 390x844 Mobile)
   const rendersDir = path.join(outDir, 'renders');
+  fs.rmSync(rendersDir, { recursive: true, force: true });
   const renderRes = runEngine(gestaltCli, ['--render', targetDir, '--out', rendersDir, '--multi-view']);
   if (renderRes.status !== 0) {
     throw new Error(`OpenGestalt --render failed: ${renderRes.stderr || renderRes.stdout}`);
@@ -1662,7 +2245,30 @@ async function cmdFloorGate() {
   const focusRingPassed = domItems.length ? domItems.every((x) => x.focusRingAudit?.passed !== false) : false;
   const slopCriticalCount = Number(slopGate.summary?.bySeverity?.critical ?? 0);
   const motionFloorPass = motionAudit ? motionAudit.allFloorPass === true : true;
-  const rMotion = motionAudit ? Number(motionAudit.avgRMotionCraft ?? 0) : null;
+  const motionItems = motionAudit?.items || [];
+  const rawRMotion = motionAudit ? Number(motionAudit.avgRMotionCraft ?? 0) : null;
+  const minCompositorRatio = motionItems.length ? Math.min(...motionItems.map((x) => Number(x.metrics?.compositorRatio ?? 1))) : 1;
+  const allReducedMotionRespected = motionItems.length ? motionItems.every((x) => x.metrics?.reducedMotionRespected !== false) : true;
+  const idleLoopPolicy = storyBlueprint?.motionContract?.idleLoopPolicy || null;
+  const scrollMotionContractOk = scrollAudit ? scrollAudit.motionContractAudit?.motionContractPass !== false : true;
+  const isQuietEditorialVerified =
+    runMotion &&
+    idleLoopPolicy === 'forbid' &&
+    scrollAudit?.scrollPass === true &&
+    Number(scrollAudit?.rScrollCraft ?? 0) >= 85 &&
+    scrollAudit?.motionContractAudit?.motionContractPass === true &&
+    minCompositorRatio >= 0.95 &&
+    allReducedMotionRespected;
+
+  let effectiveRMotion = rawRMotion;
+  let motionMode = 'direct-motion-audit';
+  if (isQuietEditorialVerified) {
+    effectiveRMotion = Math.max(
+      rawRMotion ?? 0,
+      Math.round(0.45 * (rawRMotion ?? 0) + 0.55 * Number(scrollAudit.rScrollCraft))
+    );
+    motionMode = 'quiet-editorial-scroll-verified';
+  }
 
   const floorPass =
     codeCheckPass &&
@@ -1673,7 +2279,8 @@ async function cmdFloorGate() {
     focusRingPassed &&
     slopCriticalCount === 0 &&
     motionFloorPass &&
-    (!runMotion || (rMotion !== null && rMotion >= 80));
+    scrollMotionContractOk &&
+    (!runMotion || (effectiveRMotion !== null && effectiveRMotion >= 80));
 
   const report = {
     schemaVersion: 'ceiling-floor-report-v1',
@@ -1686,7 +2293,10 @@ async function cmdFloorGate() {
     mobileOverflowX: maxMobileOvf,
     focusRingPassed,
     slopCriticalCount,
-    rMotion,
+    rMotion: effectiveRMotion,
+    rawRMotion,
+    motionMode,
+    scrollMotionContractOk,
     motionFloorPass,
     paths: {
       rendersDir,
@@ -1700,7 +2310,7 @@ async function cmdFloorGate() {
 
   const outReport = path.join(outDir, 'floor-report.json');
   fs.writeFileSync(outReport, JSON.stringify(report, null, 2), 'utf8');
-  console.log(`[FLOOR-GATE] floorPass=${floorPass} | R_dom=${minRDom} | mobileOvf=${maxMobileOvf}px | focusRing=${focusRingPassed} | slopCrit=${slopCriticalCount}`);
+  console.log(`[FLOOR-GATE] floorPass=${floorPass} | R_dom=${minRDom} | R_motion=${effectiveRMotion ?? 'n/a'} (${motionMode}) | mobileOvf=${maxMobileOvf}px | focusRing=${focusRingPassed} | slopCrit=${slopCriticalCount}`);
   console.log(JSON.stringify(report, null, 2));
 
   if (strict && !floorPass) {
@@ -1790,9 +2400,47 @@ function resolveHtmlInput(htmlArg) {
   return htmlFile;
 }
 
-function buildNormalizedScrollHtml(absHtml, ratio) {
+function collectAuthorCssText(absHtml, rawHtml) {
+  let cssText = '';
+  const styleMatches = rawHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi);
+  for (const m of styleMatches) {
+    cssText += '\n' + (m[1] || '');
+  }
+  const linkMatches = rawHtml.matchAll(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*href=["']([^"']+)["'][^>]*>|<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']?stylesheet["']?[^>]*>/gi);
+  const baseDir = path.dirname(absHtml);
+  for (const m of linkMatches) {
+    const href = (m[1] || m[2] || '').trim();
+    if (!href || /^https?:\/\//i.test(href) || href.startsWith('data:')) continue;
+    const cssPath = path.resolve(baseDir, href.split('?')[0]);
+    if (fs.existsSync(cssPath) && fs.statSync(cssPath).isFile()) {
+      cssText += '\n' + fs.readFileSync(cssPath, 'utf8');
+    }
+  }
+  return cssText;
+}
+
+function extractDeclaredPlumbLines(cssText, storyBlueprint = null) {
+  if (Array.isArray(storyBlueprint?.plumbLines) && storyBlueprint.plumbLines.length) {
+    return [...new Set(storyBlueprint.plumbLines.map(Number).filter((n) => Number.isFinite(n) && n >= 0 && n <= 100))].sort((a, b) => a - b);
+  }
+  const vals = [];
+  const re = /(--plumb[\w-]*)\s*:\s*([0-9.]+)%/gi;
+  let m;
+  while ((m = re.exec(cssText)) !== null) {
+    const varName = m[1];
+    if (/^--plumb-(?:r|right)\b/i.test(varName)) continue;
+    const pct = Number(m[2]);
+    if (Number.isFinite(pct) && pct >= 0 && pct <= 100) vals.push(+pct.toFixed(2));
+  }
+  return [...new Set(vals)].sort((a, b) => a - b);
+}
+
+function buildNormalizedScrollHtml(absHtml, ratio, { exactSy = null } = {}) {
   const rawHtml = fs.readFileSync(absHtml, 'utf8');
   const baseHref = pathToFileURL(path.dirname(absHtml) + path.sep).href;
+  const syExpr = exactSy !== null
+    ? `Math.min(Math.max(0, Math.round(${Number(exactSy)})), Math.max(0, docH - vh))`
+    : `Math.round(p * Math.max(0, docH - vh))`;
   const driver = `<style id="ceiling-scroll-driver-css">
     html { overflow: hidden !important; height: 100vh !important; }
     .line-inner { animation-delay: 0ms !important; animation-duration: 1ms !important; opacity: 1 !important; transform: none !important; }
@@ -1805,7 +2453,7 @@ function buildNormalizedScrollHtml(absHtml, ratio) {
         document.body.style.transform = 'none';
         stickies.forEach((s) => { s.style.transform = ''; });
         const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-        const sy = Math.round(p * Math.max(0, docH - vh));
+        const sy = ${syExpr};
         if (sy > 0) document.body.style.transform = 'translateY(' + (-sy) + 'px)';
         stickies.forEach((s) => {
           const mode = s.getAttribute('data-ceiling-sticky');
@@ -1831,14 +2479,26 @@ function buildNormalizedScrollHtml(absHtml, ratio) {
 
 async function cmdAuditScroll() {
   const htmlArg = getFlag('--html', null);
-  if (!htmlArg) throw new Error('Usage: --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--strict] --out <dir>');
+  if (!htmlArg) throw new Error('Usage: --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>');
   const htmlFile = resolveHtmlInput(htmlArg);
   const stepsCount = Math.max(3, Math.min(11, Number(getFlag('--steps', '7')) || 7));
   const sizeStr = getFlag('--size', '1440x810');
   const [vw, vh] = sizeStr.split('x').map((n) => Math.max(320, Number(n) || 810));
+  const storyBlueprintFlag = getFlag('--story-blueprint', null);
+  const storyBlueprint = storyBlueprintFlag && fs.existsSync(path.resolve(storyBlueprintFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(storyBlueprintFlag), 'utf8'))
+    : null;
+  const allowScrollSnap = hasFlag('--allow-scroll-snap');
   const strict = hasFlag('--strict');
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage4-scroll-motion')));
   ensureDir(outDir);
+
+  const rawHtml = fs.readFileSync(htmlFile, 'utf8');
+  const baseHref = pathToFileURL(path.dirname(htmlFile) + path.sep).href;
+  const authorCssText = collectAuthorCssText(htmlFile, rawHtml);
+  const declaredPlumbLinesPct = extractDeclaredPlumbLines(authorCssText, storyBlueprint);
+  const hasAuthorSnapRule = /scroll-snap-type\s*:\s*[^;}\n]*mandatory/i.test(authorCssText);
+  const hasAuthorSection100vhRule = /(?:section|article|\.slide|\.beat)[^{]*\{[^}]*\bheight\s*:\s*100(?:d|s)?vh\b/i.test(authorCssText);
 
   // 1. Capture temporal filmstrip across p = 0 .. 1
   const stepFrames = [];
@@ -1870,16 +2530,21 @@ async function cmdAuditScroll() {
   const filmstripPath = path.join(outDir, 'scroll-motion-filmstrip.png');
   runChromeScreenshotFromHtml(stripHtml, filmstripPath, { width: 1560, height: 120 + rows * 290, virtualTimeMs: 2200 });
 
-  // 2. Run DOM telemetry audit across scroll ratios
-  const rawHtml = fs.readFileSync(htmlFile, 'utf8');
-  const baseHref = pathToFileURL(path.dirname(htmlFile) + path.sep).href;
+  // 2. Run DOM telemetry + Seam / Plumb-Line / Anti-PPT audit across scroll ratios
   const auditScript = `<script id="ceiling-scroll-audit-probe">
     (() => {
-      const vh = ${vh};
+      const vw = window.innerWidth || ${vw};
+      const vh = window.innerHeight || ${vh};
+      const declaredPlumbPct = ${JSON.stringify(declaredPlumbLinesPct)};
+      const declaredPlumbPx = declaredPlumbPct.map((pct) => Math.round((pct / 100) * vw));
       const thrashProps = new Set(['all', 'top', 'left', 'right', 'bottom', 'width', 'height', 'margin', 'margin-top', 'margin-left', 'padding', 'font-size']);
       let styleText = '';
       for (const st of document.querySelectorAll('style')) styleText += '\\n' + (st.textContent || '');
       const hasReducedMotionSupport = /prefers-reduced-motion\\s*:\\s*reduce/i.test(styleText);
+
+      // Check computed scroll-snap-type before scrolling
+      const snapTargets = [document.documentElement, document.body, ...Array.from(document.querySelectorAll('main, .curtain-stage, section'))];
+      const computedMandatorySnap = snapTargets.some((el) => /mandatory/i.test(getComputedStyle(el).scrollSnapType || ''));
 
       const layoutThrashTransitions = [];
       const seenSel = new Set();
@@ -1903,17 +2568,72 @@ async function cmdAuditScroll() {
         if (cs.display !== 'none' && parseFloat(cs.opacity) === 0) fadeUpSpamCount++;
       }
 
-      // Sweep scroll positions to detect stuck-invisible headings/copy and live parallax delta
+      // Discover outermost beats at sy = 0
+      document.body.style.transform = 'none';
       const stickies = Array.from(document.querySelectorAll('[data-ceiling-sticky]'));
+      stickies.forEach((s) => { s.style.transform = ''; });
       const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
       const maxScroll = Math.max(0, docH - vh);
-      const media = Array.from(document.querySelectorAll('img, video, canvas'));
-      const transformsPerMedia = media.map(() => new Set());
-      const stuckSet = new Set();
-      const ratios = [0, 0.17, 0.33, 0.5, 0.67, 0.83, 1];
 
-      for (const p of ratios) {
-        const sy = Math.round(p * maxScroll);
+      const beatSelector = '[data-story-beat], body > section, body > article, main > section, main > article, .curtain-stage > section, body > footer, main > footer';
+      const rawBeats = Array.from(document.querySelectorAll(beatSelector)).filter((el) => {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.height >= 140 && r.width >= 200;
+      });
+      const outerBeats = rawBeats
+        .filter((el) => !rawBeats.some((other) => other !== el && other.contains(el)))
+        .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+        .sort((a, b) => a.rect.top - b.rect.top);
+
+      const plumbSelector = 'header, nav, a, h1, h2, h3, h4, p, figure, img, video, dl, dt, dd, blockquote, button, ul, ol, [data-plumb], .section-kicker, .capture-card, .colophon-brand, .colophon-studio';
+      const beatsInfo = outerBeats.map(({ el, rect }, idx) => {
+        const cs = getComputedStyle(el);
+        const isStickyTopHero = el.getAttribute('data-ceiling-sticky') === 'top';
+        const isPinnedBeat = !isStickyTopHero && (
+          cs.position === 'sticky' ||
+          cs.position === 'fixed' ||
+          Array.from(el.children).some((ch) => {
+            const ccs = getComputedStyle(ch);
+            const cr = ch.getBoundingClientRect();
+            return (ccs.position === 'sticky' || ccs.position === 'fixed') && cr.height >= vh * 0.85;
+          })
+        );
+        const isCenteredBox = (cs.display.includes('flex') || cs.display.includes('grid')) && cs.alignItems === 'center' && cs.justifyContent === 'center';
+
+        let candEls = Array.from(el.querySelectorAll(plumbSelector));
+        if (!candEls.length) {
+          candEls = Array.from(el.children);
+        }
+        const leftSet = new Set();
+        for (const ce of candEls) {
+          const ccs = getComputedStyle(ce);
+          if (ccs.display === 'none' || ccs.visibility === 'hidden') continue;
+          const er = ce.getBoundingClientRect();
+          if (er.width < 24 || er.height < 12) continue;
+          if (er.left <= 2 && er.width >= vw * 0.96) continue;
+          leftSet.add(Math.round(er.left));
+        }
+        const plumbCandidatesPx = Array.from(leftSet).sort((a, b) => a - b);
+        const plumbCandidatesPct = plumbCandidatesPx.map((x) => +((x / vw) * 100).toFixed(2));
+        return {
+          el,
+          id: el.id || el.getAttribute('data-story-beat') || (el.tagName.toLowerCase() + '-' + (idx + 1)),
+          docTop: Math.round(rect.top),
+          height: Math.round(rect.height),
+          heightVhRatio: +(rect.height / vh).toFixed(3),
+          overflowY: cs.overflowY,
+          position: cs.position,
+          isCenteredBox,
+          isStickyTopHero,
+          isPinnedBeat,
+          plumbCandidatesPx,
+          plumbCandidatesPct,
+        };
+      });
+
+      const applyScrollPos = (sy) => {
         document.body.style.transform = sy > 0 ? 'translateY(' + (-sy) + 'px)' : 'none';
         stickies.forEach((s) => {
           if (s.getAttribute('data-ceiling-sticky') === 'top' && sy > 0) {
@@ -1925,6 +2645,19 @@ async function cmdAuditScroll() {
         if (typeof window.__ceilingUpdateScrollMotion === 'function') {
           window.__ceilingUpdateScrollMotion(sy, vh);
         }
+      };
+
+      // Sweep scroll positions to detect stuck-invisible headings/copy and live parallax delta
+      const media = Array.from(document.querySelectorAll('img, video, canvas'));
+      const transformsPerMedia = media.map(() => new Set());
+      const mediaTopMins = media.map(() => Infinity);
+      const mediaTopMaxs = media.map(() => -Infinity);
+      const stuckSet = new Set();
+      const ratios = [0, 0.17, 0.33, 0.5, 0.67, 0.83, 1];
+
+      for (const p of ratios) {
+        const sy = Math.round(p * maxScroll);
+        applyScrollPos(sy);
 
         for (const el of document.querySelectorAll('h1, h2, h3, p, dt, dd')) {
           const stickyEl = el.closest('[data-ceiling-sticky="top"]');
@@ -1943,7 +2676,113 @@ async function cmdAuditScroll() {
 
         media.forEach((m, idx) => {
           transformsPerMedia[idx].add(getComputedStyle(m).transform);
+          const mr = m.getBoundingClientRect();
+          if (mr.width > 0 && mr.height > 0) {
+            if (mr.top < mediaTopMins[idx]) mediaTopMins[idx] = mr.top;
+            if (mr.top > mediaTopMaxs[idx]) mediaTopMaxs[idx] = mr.top;
+          }
         });
+      }
+
+      const centerReelScrollTravelPx = Math.round(
+        Math.max(0, ...media.map((_, i) => (Number.isFinite(mediaTopMins[i]) ? mediaTopMaxs[i] - mediaTopMins[i] : 0)))
+      );
+      const bodyScrollArchetype = (document.body.getAttribute('data-scroll-archetype') || '').trim() || null;
+
+      // Seam-targeted probes across adjacent beat pairs
+      const tolPx = Math.max(8, Math.round(vw * 0.007));
+      const declTolPx = Math.max(10, Math.round(vw * 0.009));
+      const fgSelector = 'h1, h2, h3, h4, p, li, dt, dd, a, button, img, video, canvas, svg, figure, blockquote';
+      const seams = [];
+      for (let k = 0; k < beatsInfo.length - 1; k++) {
+        const upper = beatsInfo[k];
+        const lower = beatsInfo[k + 1];
+        const seamY = lower.docTop;
+        const centerSy = Math.max(0, Math.min(maxScroll, Math.round(seamY - vh * 0.5)));
+        applyScrollPos(centerSy);
+        const seamScreenY = Math.round(lower.el.getBoundingClientRect().top);
+
+        const isVisibleRect = (el) => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.15) return null;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? r : null;
+        };
+
+        let upperActive = false;
+        let lowerActive = false;
+        let middleBandActive = false;
+        for (const el of upper.el.querySelectorAll(fgSelector)) {
+          const r = isVisibleRect(el);
+          if (!r) continue;
+          if (r.bottom > vh * 0.08 && r.top < Math.min(vh * 0.92, seamScreenY + 24)) upperActive = true;
+          if (r.bottom > vh * 0.22 && r.top < vh * 0.78) middleBandActive = true;
+        }
+        for (const el of lower.el.querySelectorAll(fgSelector)) {
+          const r = isVisibleRect(el);
+          if (!r) continue;
+          if (r.bottom > Math.max(vh * 0.08, seamScreenY - 24) && r.top < vh * 0.92) lowerActive = true;
+          if (r.bottom > vh * 0.22 && r.top < vh * 0.78) middleBandActive = true;
+        }
+        const deadVoid = (maxScroll >= vh * 0.4 && seamScreenY >= vh * 0.25 && seamScreenY <= vh * 0.75)
+          ? (!middleBandActive || (!upperActive && !lowerActive))
+          : false;
+
+        let minDriftPx = 0;
+        let sharedAxesPx = [];
+        let plumbAligned = true;
+        let declaredAxisMatched = declaredPlumbPx.length === 0;
+        if (upper.plumbCandidatesPx.length > 0 && lower.plumbCandidatesPx.length > 0) {
+          minDriftPx = Infinity;
+          const axisSet = new Set();
+          for (const xA of upper.plumbCandidatesPx) {
+            for (const xB of lower.plumbCandidatesPx) {
+              const dist = Math.abs(xA - xB);
+              if (dist < minDriftPx) minDriftPx = dist;
+              if (dist <= tolPx) {
+                axisSet.add(Math.round((xA + xB) * 0.5));
+              }
+            }
+          }
+          sharedAxesPx = Array.from(axisSet).sort((a, b) => a - b);
+          plumbAligned = sharedAxesPx.length > 0;
+          if (declaredPlumbPx.length > 0) {
+            declaredAxisMatched = sharedAxesPx.some((ax) => declaredPlumbPx.some((dx) => Math.abs(ax - dx) <= declTolPx));
+          }
+        }
+        const sharedAxesPct = sharedAxesPx.map((x) => +((x / vw) * 100).toFixed(2));
+
+        seams.push({
+          index: k + 1,
+          fromId: upper.id,
+          toId: lower.id,
+          seamY,
+          centerSy,
+          seamScreenY,
+          upperActive,
+          lowerActive,
+          middleBandActive,
+          deadVoid,
+          minDriftPx: Number.isFinite(minDriftPx) ? minDriftPx : 0,
+          tolPx,
+          sharedAxesPx,
+          sharedAxesPct,
+          plumbAligned,
+          declaredAxisMatched,
+        });
+      }
+
+      const infiniteAnimations = [];
+      for (const el of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(el);
+        const iter = String(cs.animationIterationCount || '');
+        const animName = String(cs.animationName || 'none').trim();
+        if (!iter.includes('infinite') || animName === 'none') continue;
+        const cls = typeof el.className === 'string' ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+        const selector = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
+        const isTicker = el.matches('[data-motion-role="ticker"], .ticker-track, .marquee-track') || Boolean(el.closest('[data-motion-role="ticker"]'));
+        const isMediaOrHero = el.matches('img, figure, picture, video') || Boolean(el.querySelector('img, figure, picture, video')) || /(breathe|float|pulse|bob|wobble)/i.test(animName);
+        infiniteAnimations.push({ selector, animationName: animName, isTicker, isMediaOrHero });
       }
 
       const parallaxMediaCount = transformsPerMedia.filter((set) => set.size >= 2).length;
@@ -1951,11 +2790,18 @@ async function cmdAuditScroll() {
       pre.id = 'ceiling-json';
       pre.textContent = JSON.stringify({
         hasReducedMotionSupport,
+        computedMandatorySnap,
+        maxScroll,
         layoutThrashTransitions,
         stuckInvisibleTexts: Array.from(stuckSet),
         stuckInvisibleTextCount: stuckSet.size,
         parallaxMediaCount,
+        centerReelScrollTravelPx,
+        bodyScrollArchetype,
         fadeUpSpamCount,
+        infiniteAnimations,
+        beats: beatsInfo.map(({ el, ...rest }) => rest),
+        seams,
       });
       document.body.appendChild(pre);
     })();
@@ -1970,6 +2816,52 @@ async function cmdAuditScroll() {
   const m = dom.match(/<pre id="ceiling-json">([\s\S]*?)<\/pre>/);
   if (!m || !m[1]) throw new Error('Scroll audit telemetry probe failed in Chrome.');
   const telemetry = JSON.parse(decodeHtmlEntities(m[1]));
+
+  const beatsList = telemetry.beats || [];
+  const seamsList = telemetry.seams || [];
+
+  // 2b. Capture seam-targeted filmstrip when 2+ beats exist
+  let seamFilmstripPath = null;
+  if (seamsList.length >= 1) {
+    const seamCards = [];
+    for (const seam of seamsList) {
+      const seamPng = path.join(outDir, `seam_${String(seam.index).padStart(2, '0')}.png`);
+      const seamHtml = buildNormalizedScrollHtml(htmlFile, 0, { exactSy: seam.centerSy });
+      runChromeScreenshotFromHtml(seamHtml, seamPng, { width: vw, height: vh, virtualTimeMs: 2200 });
+      const seamLinePct = Math.max(0, Math.min(100, +((seam.seamScreenY / vh) * 100).toFixed(2)));
+      const plumbLinesOverlay = (seam.sharedAxesPct.length ? seam.sharedAxesPct : declaredPlumbLinesPct)
+        .map((pct) => `<div class="plumb-v" style="left:${pct}%;"></div>`)
+        .join('');
+      const statusColor = seam.plumbAligned && !seam.deadVoid ? '#00FFB3' : '#FF5A1F';
+      seamCards.push(`<div class="sf">
+        <div class="frame">
+          <img src="${fileToDataUri(seamPng)}" alt="Seam ${seam.index}" />
+          <div class="seam-h" style="top:${seamLinePct}%;"><span>SEAM ${escapeHtml(seam.fromId)}→${escapeHtml(seam.toId)}</span></div>
+          ${plumbLinesOverlay}
+        </div>
+        <div class="cap" style="color:${statusColor}">S${seam.index}: ${escapeHtml(seam.fromId)}→${escapeHtml(seam.toId)} · sy=${seam.centerSy}px · Drift=${seam.minDriftPx}px · Void=${seam.deadVoid}</div>
+      </div>`);
+    }
+    const sCols = Math.min(3, seamCards.length);
+    const sRows = Math.ceil(seamCards.length / sCols);
+    const seamStripHtml = `<!doctype html><html><head><meta charset="utf-8" /><style>
+      body { margin:0; padding:24px; background:#0D0F14; color:#F4F3EF; font-family:Consolas,monospace; }
+      .hdr { display:flex; justify-content:space-between; border-bottom:1px solid #262B36; padding-bottom:10px; margin-bottom:16px; font-size:14px; }
+      .grid { display:grid; grid-template-columns:repeat(${sCols}, minmax(0,1fr)); gap:14px; }
+      .sf { background:#151820; border:1px solid #262B36; overflow:hidden; }
+      .frame { position:relative; width:100%; aspect-ratio:${vw}/${vh}; background:#000; overflow:hidden; }
+      .frame img { width:100%; height:100%; object-fit:contain; display:block; }
+      .seam-h { position:absolute; left:0; right:0; border-top:2px dashed #FF2400; pointer-events:none; }
+      .seam-h span { position:absolute; right:6px; top:3px; font-size:10px; background:rgba(13,15,20,0.88); color:#FF6B4A; padding:1px 5px; }
+      .plumb-v { position:absolute; top:0; bottom:0; border-left:1.5px dashed rgba(0,255,179,0.75); pointer-events:none; }
+      .cap { padding:7px 10px; font-size:11px; }
+    </style></head><body>
+      <div class="hdr"><span>CEILING-TASTE v0.5 · SECTION SEAM &amp; PLUMB-LINE FILMSTRIP</span><span>${seamsList.length} seam(s) · ${vw}x${vh}</span></div>
+      <div class="grid">${seamCards.join('')}</div>
+    </body></html>`;
+    seamFilmstripPath = path.join(outDir, 'seam-filmstrip.png');
+    runChromeScreenshotFromHtml(seamStripHtml, seamFilmstripPath, { width: 1560, height: 120 + sRows * 310, virtualTimeMs: 2200 });
+  }
 
   // 3. Multi-zoom telemetry probes (zoom-out hidden headings + zoom-in clipped captions)
   const zoomOutScript = `<script id="ceiling-zoom-out-probe">
@@ -2062,6 +2954,131 @@ async function cmdAuditScroll() {
     zoomInClippedDetails: zoomInData.zoomInClippedDetails || [],
   };
 
+  // 4. Anti-PPT, Plumb-Line Continuity & Seam Audits
+  const antiPptViolations = [];
+  const hasMandatoryScrollSnap = Boolean(hasAuthorSnapRule || telemetry.computedMandatorySnap);
+  if (!allowScrollSnap && hasMandatoryScrollSnap) {
+    antiPptViolations.push({
+      code: 'PPT_MANDATORY_SCROLL_SNAP',
+      severity: 'critical',
+      penalty: 25,
+      detail: 'Mandatory scroll-snap-type detected; enforces slide-deck snapping instead of fluid editorial scroll.',
+    });
+  }
+
+  const scrollArchetype = storyBlueprint?.motionContract?.scrollArchetype || telemetry.bodyScrollArchetype || null;
+  const isCenterReelMode = scrollArchetype === 'fixed-chrome-center-reel' && (telemetry.centerReelScrollTravelPx || 0) >= 200;
+
+  const pinnedBeatCount = beatsList.filter((b) => b.isPinnedBeat).length;
+  if (!isCenterReelMode && (pinnedBeatCount >= 2 || (beatsList.length >= 3 && (telemetry.maxScroll ?? 0) < vh * 0.25))) {
+    antiPptViolations.push({
+      code: 'PPT_MULTI_SECTION_PIN_TRAP',
+      severity: 'critical',
+      penalty: 25,
+      detail: `pinnedBeatCount=${pinnedBeatCount}, maxScroll=${telemetry.maxScroll ?? 0}px across ${beatsList.length} beats (fixed slide stage / multi-pin scrolljacking).`,
+    });
+  }
+
+  let hasRigid100vhRun = false;
+  for (let i = 0; i <= beatsList.length - 3; i++) {
+    const win = beatsList.slice(i, i + 3);
+    const allNear100vh = win.every((b) => b.heightVhRatio >= 0.88 && b.heightVhRatio <= 1.20);
+    const heights = win.map((b) => b.height);
+    const spread = Math.max(...heights) - Math.min(...heights);
+    const rigidCount = win.filter((b) => b.overflowY === 'hidden' || b.overflowY === 'clip' || b.isCenteredBox).length;
+    if (allNear100vh && spread <= 12 && (rigidCount >= 2 || hasAuthorSection100vhRule)) {
+      hasRigid100vhRun = true;
+      break;
+    }
+  }
+  if (hasRigid100vhRun) {
+    antiPptViolations.push({
+      code: 'PPT_RIGID_100VH_SLIDES',
+      severity: 'critical',
+      penalty: 20,
+      detail: '3+ consecutive uniform ~100vh slide frames with rigid clipping/centering or explicit 100vh section heights.',
+    });
+  }
+
+  const deadVoidSeams = seamsList.filter((s) => s.deadVoid);
+  if (deadVoidSeams.length > 0) {
+    antiPptViolations.push({
+      code: 'SEAM_DEAD_VOID',
+      severity: 'warning',
+      penalty: Math.min(24, deadVoidSeams.length * 12),
+      detail: `${deadVoidSeams.length} section seam(s) leave the middle band visibly empty (${deadVoidSeams.map((s) => `${s.fromId}->${s.toId}`).join(', ')}).`,
+    });
+  }
+
+  const antiPptCriticalCount = antiPptViolations.filter((v) => v.severity === 'critical').length;
+  const antiPptPenalty = antiPptViolations.reduce((acc, v) => acc + v.penalty, 0);
+  const antiPptAudit = {
+    antiPptPass: antiPptCriticalCount === 0 && deadVoidSeams.length === 0,
+    criticalCount: antiPptCriticalCount,
+    hasMandatoryScrollSnap,
+    pinnedBeatCount,
+    hasRigid100vhRun,
+    deadVoidSeamCount: deadVoidSeams.length,
+    violations: antiPptViolations,
+  };
+
+  const enforcePlumb = Boolean(storyBlueprintFlag || declaredPlumbLinesPct.length > 0 || beatsList.length >= 3);
+  const brokenPlumbSeams = enforcePlumb ? seamsList.filter((s) => !s.plumbAligned) : [];
+  const plumbPenalty = Math.min(24, brokenPlumbSeams.length * 12);
+  const plumbContinuityPass = brokenPlumbSeams.length === 0;
+  const plumbLineAudit = {
+    enforced: enforcePlumb,
+    plumbContinuityPass,
+    declaredPlumbLinesPct,
+    brokenSeamCount: brokenPlumbSeams.length,
+    brokenSeams: brokenPlumbSeams.map((s) => `${s.fromId}->${s.toId} (minDrift=${s.minDriftPx}px > tol=${s.tolPx}px)`),
+    ...(brokenPlumbSeams.length ? { violationCode: 'PLUMB_LINE_DISCONTINUITY', penalty: plumbPenalty } : {}),
+  };
+
+  const seamAudit = {
+    beatCount: beatsList.length,
+    seamCount: seamsList.length,
+    beats: beatsList,
+    seams: seamsList,
+  };
+
+  // 4b. Motion Contract Lock Audit (Anti-Reward-Hacking against unauthorized infinite loops)
+  const idleLoopPolicy = storyBlueprint?.motionContract?.idleLoopPolicy || 'forbid';
+  const forbidIdleMediaBreathe = storyBlueprint?.motionContract?.forbidIdleMediaBreathe ?? (idleLoopPolicy !== 'ambient');
+  const infiniteAnimations = telemetry.infiniteAnimations || [];
+  const motionContractViolations = [];
+  for (const anim of infiniteAnimations) {
+    if (forbidIdleMediaBreathe && anim.isMediaOrHero) {
+      motionContractViolations.push({
+        code: 'MOTION_IDLE_MEDIA_BREATHE',
+        severity: 'critical',
+        penalty: 25,
+        selector: anim.selector,
+        animationName: anim.animationName,
+        detail: `Unauthorized infinite media/hero animation "${anim.animationName}" on ${anim.selector} (forbidIdleMediaBreathe=true under idleLoopPolicy=${idleLoopPolicy}).`,
+      });
+    } else if (idleLoopPolicy === 'forbid' || (idleLoopPolicy === 'ticker-only' && !anim.isTicker)) {
+      motionContractViolations.push({
+        code: 'MOTION_UNAUTHORIZED_IDLE_LOOP',
+        severity: 'critical',
+        penalty: 25,
+        selector: anim.selector,
+        animationName: anim.animationName,
+        detail: `Unauthorized infinite loop "${anim.animationName}" on ${anim.selector} violates idleLoopPolicy=${idleLoopPolicy}.`,
+      });
+    }
+  }
+  const motionContractPenalty = Math.min(35, motionContractViolations.reduce((acc, v) => acc + v.penalty, 0));
+  const motionContractPass = motionContractViolations.length === 0;
+  const motionContractAudit = {
+    enforced: true,
+    idleLoopPolicy,
+    forbidIdleMediaBreathe,
+    motionContractPass,
+    infiniteAnimations,
+    violations: motionContractViolations,
+  };
+
   const rScrollCraft = Math.max(
     0,
     Math.min(
@@ -2070,10 +3087,13 @@ async function cmdAuditScroll() {
         (!telemetry.hasReducedMotionSupport ? 20 : 0) -
         Math.min(30, telemetry.layoutThrashTransitions.length * 10) -
         Math.min(35, telemetry.stuckInvisibleTextCount * 15) -
-        (telemetry.parallaxMediaCount === 0 ? 15 : 0) -
+        (!isCenterReelMode && telemetry.parallaxMediaCount === 0 ? 15 : 0) -
         (telemetry.fadeUpSpamCount > 8 ? 15 : 0) -
         (multiZoomCheck.zoomOutHiddenHeadings > 0 ? 20 : 0) -
-        (multiZoomCheck.zoomInClippedCaptions > 0 ? 20 : 0)
+        (multiZoomCheck.zoomInClippedCaptions > 0 ? 20 : 0) -
+        antiPptPenalty -
+        plumbPenalty -
+        motionContractPenalty
     )
   );
   const scrollPass =
@@ -2082,21 +3102,30 @@ async function cmdAuditScroll() {
     telemetry.stuckInvisibleTextCount === 0 &&
     multiZoomCheck.zoomOutHiddenHeadings === 0 &&
     multiZoomCheck.zoomInClippedCaptions === 0 &&
+    antiPptCriticalCount === 0 &&
+    motionContractPass &&
+    (!storyBlueprintFlag || plumbContinuityPass) &&
     rScrollCraft >= 85;
 
+  const { beats: _bDrop, seams: _sDrop, computedMandatorySnap: _cmsDrop, maxScroll: _msDrop, infiniteAnimations: _iaDrop, ...legacyTelemetry } = telemetry;
   const report = {
-    schemaVersion: 'ceiling-scroll-audit-v1.1',
+    schemaVersion: 'ceiling-scroll-audit-v2',
     htmlFile,
     scrollPass,
     rScrollCraft,
-    ...telemetry,
+    ...legacyTelemetry,
     multiZoomCheck,
+    seamAudit,
+    plumbLineAudit,
+    antiPptAudit,
+    motionContractAudit,
     filmstripPath,
+    seamFilmstripPath,
     stepFrames,
   };
   const outJson = path.join(outDir, 'scroll-audit.json');
   fs.writeFileSync(outJson, JSON.stringify(report, null, 2), 'utf8');
-  console.log(`[AUDIT-SCROLL] scrollPass=${scrollPass} | R_scroll=${rScrollCraft}/100 | ParallaxMedia=${telemetry.parallaxMediaCount} | Thrash=${telemetry.layoutThrashTransitions.length} | Stuck=${telemetry.stuckInvisibleTextCount} | ZoomOutHidden=${multiZoomCheck.zoomOutHiddenHeadings} | ZoomInClipped=${multiZoomCheck.zoomInClippedCaptions} -> ${filmstripPath}`);
+  console.log(`[AUDIT-SCROLL] scrollPass=${scrollPass} | R_scroll=${rScrollCraft}/100 | MotionLock=${motionContractPass} | AntiPpt=${antiPptAudit.antiPptPass} | Plumb=${plumbContinuityPass} (${seamsList.length} seams) | ParallaxMedia=${telemetry.parallaxMediaCount} | Thrash=${telemetry.layoutThrashTransitions.length} | Stuck=${telemetry.stuckInvisibleTextCount} -> ${filmstripPath}`);
   console.log(JSON.stringify(report, null, 2));
 
   if (strict && !scrollPass) {
@@ -2231,6 +3260,9 @@ async function cmdUxBlueprint() {
   }
 
   const bp = classifyUxFeatures(features, profile, intent, mode);
+  if (profile === 'narrative-funnel' && mode === 'greenfield') {
+    bp.storyHint = 'For multi-beat below-the-fold narrative pacing, shared plumb lines, and seam handoffs, run --story-blueprint --claims "<c1,c2,...>".';
+  }
   const jsonPath = path.join(outDir, 'ux-blueprint.json');
   fs.writeFileSync(jsonPath, JSON.stringify(bp, null, 2), 'utf8');
 
@@ -2301,6 +3333,403 @@ async function cmdUxBlueprint() {
   const result = { schemaVersion: bp.schemaVersion, jsonPath, boardPath, blueprint: bp };
   console.log(`[UX-BLUEPRINT] L1=1+1 | L2=${bp.tiers.L2_Context.chunks.length}/${bp.cognitiveBudgets.l2ChunksMax} | L3=${bp.tiers.L3_Deferred.items.length} deferred -> ${boardPath}`);
   console.log(JSON.stringify(result, null, 2));
+}
+
+// ---------------------------------------------------------------------------
+// 5d-2. --story-blueprint: v0.5.0 Logical Editorial Storyboard & Plumb-Line Compiler
+// ---------------------------------------------------------------------------
+
+const STORY_EVIDENCE_TYPES = [
+  'statement-hero',
+  'triptych-gallery',
+  'asymmetric-monograph',
+  'comparison-split',
+  'single-metric-proof',
+  'panoramic-colophon',
+  'interactive-specimen',
+  'scrub-showcase',
+];
+const STORY_CADENCE_ROLES = [
+  'hero-anchor',
+  'editorial-triptych',
+  'asymmetric-split',
+  'panoramic-breather',
+  'dense-spec-ledger',
+  'pinned-showcase',
+  'stark-verdict',
+];
+const STORY_HEIGHT_BANDS = [
+  'compact-55-75vh',
+  'balanced-85-105vh',
+  'expansive-115-145vh',
+  'rigid-100vh',
+];
+const WEB_BATON_KINDS = [
+  'plumb-line-continue',
+  'column-seam-handoff',
+  'surface-polarity-invert',
+  'panoramic-horizon-bridge',
+  'sticky-aperture-once',
+];
+const MOTION_IDLE_POLICIES = ['forbid', 'ticker-only', 'ambient'];
+const STORY_PLACEHOLDER_RE = /\b(?:todo|tbd|lorem|ipsum|xxx|placeholder)\b|\?\?\?|\{\{|\}\}|자리표|예시\s*문구/i;
+
+function resolveStoryPlumbLines(rawFlag, parsedInput, refBlueprint) {
+  if (rawFlag) {
+    const parsed = String(rawFlag)
+      .split(',')
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 98)
+      .map((n) => +n.toFixed(1));
+    if (parsed.length >= 2) return [...new Set(parsed)].sort((a, b) => a - b);
+  }
+  if (Array.isArray(parsedInput?.plumbLines) && parsedInput.plumbLines.length >= 2) {
+    const fromInput = parsedInput.plumbLines
+      .map(Number)
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 98)
+      .map((n) => +n.toFixed(1));
+    if (fromInput.length >= 2) return [...new Set(fromInput)].sort((a, b) => a - b);
+  }
+  const box = refBlueprint?.spatialSkeleton?.focalAnchorBox;
+  if (box && Number.isFinite(box.x) && Number.isFinite(box.w)) {
+    const c1 = 2.1;
+    const c2 = Math.max(8, Math.min(92, +(box.x * 100).toFixed(1)));
+    const c3 = Math.max(12, Math.min(95, +((box.x + box.w) * 100).toFixed(1)));
+    const raw = [c1, c2, c3].sort((a, b) => a - b);
+    const deduped = [];
+    for (const v of raw) {
+      if (!deduped.length || Math.abs(v - deduped[deduped.length - 1]) >= 6) deduped.push(v);
+    }
+    if (deduped.length >= 2) return deduped;
+  }
+  return [2.1, 34.3, 66.7];
+}
+
+function slugifyBeatId(raw, idx) {
+  const slug = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 22);
+  return slug ? `s${idx + 1}-${slug}` : `s${idx + 1}-beat`;
+}
+
+function compileStoryBlueprint({ rawInput, intent, plumbLines, refBlueprint = null, motionBlueprint = null, allowMultiPin = false, motionContractInput = {} }) {
+  const defaultCadences = ['hero-anchor', 'editorial-triptych', 'asymmetric-split', 'panoramic-breather', 'dense-spec-ledger', 'stark-verdict'];
+  const defaultEvidence = ['statement-hero', 'triptych-gallery', 'asymmetric-monograph', 'panoramic-colophon', 'single-metric-proof', 'comparison-split'];
+  const defaultHeights = ['balanced-85-105vh', 'expansive-115-145vh', 'compact-55-75vh', 'balanced-85-105vh'];
+  const defaultBatons = ['plumb-line-continue', 'column-seam-handoff', 'panoramic-horizon-bridge', 'surface-polarity-invert'];
+
+  const resolvedMotionBp = motionBlueprint || refBlueprint?.motionBlueprint || null;
+  const inputMc = rawInput && !Array.isArray(rawInput) && typeof rawInput === 'object' ? (rawInput.motionContract || {}) : {};
+  const idleLoopPolicy = String(
+    motionContractInput.idleLoopPolicy ||
+    inputMc.idleLoopPolicy ||
+    resolvedMotionBp?.recommendedIdleLoopPolicy ||
+    'forbid'
+  ).trim().toLowerCase();
+  const scrollChoreography = Array.isArray(motionContractInput.scrollChoreography) && motionContractInput.scrollChoreography.length
+    ? motionContractInput.scrollChoreography
+    : (Array.isArray(inputMc.scrollChoreography) && inputMc.scrollChoreography.length
+        ? inputMc.scrollChoreography
+        : (resolvedMotionBp?.scrollArchetype === 'fixed-chrome-center-reel'
+            ? ['fixed-chrome-center-reel', 'top-marquee-ticker', 'typewriter-wordmark']
+            : ['scroll-parallax', 'tactile-state-transition']));
+  const motionContract = {
+    idleLoopPolicy,
+    ...(resolvedMotionBp?.scrollArchetype ? { scrollArchetype: resolvedMotionBp.scrollArchetype } : {}),
+    ...(resolvedMotionBp?.fixedChrome
+      ? {
+          fixedChromeLocks: {
+            fixedNav: Boolean(resolvedMotionBp.fixedChrome.fixedNav),
+            fixedWordmark: Boolean(resolvedMotionBp.fixedChrome.fixedWordmark),
+            fixedTopTicker: Boolean(resolvedMotionBp.fixedChrome.fixedTopTicker),
+            fixedBottomColophon: Boolean(resolvedMotionBp.fixedChrome.fixedBottomColophon),
+          },
+        }
+      : {}),
+    ...(resolvedMotionBp?.scrollingMedia
+      ? { hasInfiniteScrollLoop: Boolean(resolvedMotionBp.scrollingMedia.hasInfiniteScrollLoop) }
+      : {}),
+    allowedIdleSelectors: idleLoopPolicy === 'ticker-only'
+      ? ['[data-motion-role="ticker"]', '.ticker-track', '.marquee-track']
+      : idleLoopPolicy === 'ambient'
+        ? ['[data-motion-role="ambient"]', '[data-motion-role="ticker"]']
+        : [],
+    forbidIdleMediaBreathe: idleLoopPolicy !== 'ambient',
+    scrollChoreography,
+    interactionFeedback: 'css-transition-only',
+    reducedMotionRequired: true,
+  };
+
+  let rawBeats = [];
+  if (Array.isArray(rawInput)) {
+    rawBeats = rawInput;
+  } else if (rawInput && typeof rawInput === 'object' && Array.isArray(rawInput.beats)) {
+    rawBeats = rawInput.beats;
+  }
+
+  const usedIds = new Set();
+  const beats = rawBeats.map((item, idx) => {
+    const isObj = item && typeof item === 'object' && !Array.isArray(item);
+    const claim = String(isObj ? (item.claim ?? item.title ?? item.text ?? '') : item ?? '').trim();
+    const dek = isObj ? String(item.dek ?? item.subtitle ?? '').trim() : '';
+
+    let id = isObj && item.id ? String(item.id).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-') : slugifyBeatId(claim, idx);
+    if (!id) id = `s${idx + 1}-beat`;
+    while (usedIds.has(id)) id = `${id}-${idx + 1}`;
+    usedIds.add(id);
+
+    const cadenceRole = isObj && item.cadenceRole
+      ? String(item.cadenceRole).trim()
+      : defaultCadences[idx % defaultCadences.length];
+    const evidenceType = isObj && item.evidenceType
+      ? String(item.evidenceType).trim()
+      : (idx === rawBeats.length - 1 && idx >= 2 ? 'panoramic-colophon' : defaultEvidence[idx % defaultEvidence.length]);
+    const heightBand = isObj && item.heightBand
+      ? String(item.heightBand).trim()
+      : defaultHeights[idx % defaultHeights.length];
+    const plumbAnchorPct = isObj && Number.isFinite(Number(item.plumbAnchorPct))
+      ? +Number(item.plumbAnchorPct).toFixed(1)
+      : plumbLines[idx % plumbLines.length];
+
+    const beatObj = {
+      index: idx + 1,
+      id,
+      claim,
+      ...(dek ? { dek } : {}),
+      evidenceType,
+      cadenceRole,
+      heightBand,
+      plumbAnchorPct,
+      repeat: isObj && item.repeat === 'intended' ? 'intended' : null,
+      ...(isObj && item.cardCount !== undefined ? { cardCount: Number(item.cardCount) } : {}),
+      ...(isObj && item.primaryCtaCount !== undefined ? { primaryCtaCount: Number(item.primaryCtaCount) } : {}),
+      ...(isObj && Array.isArray(item.claims) ? { claims: item.claims } : {}),
+      batonToNext: null,
+    };
+
+    if (idx < rawBeats.length - 1) {
+      if (isObj && item.batonToNext && typeof item.batonToNext === 'object') {
+        beatObj.batonToNext = {
+          kind: String(item.batonToNext.kind || '').trim(),
+          axisPct: Number.isFinite(Number(item.batonToNext.axisPct)) ? +Number(item.batonToNext.axisPct).toFixed(1) : plumbLines[(idx + 1) % plumbLines.length],
+          note: String(item.batonToNext.note || `Align seam onto shared ${plumbLines[(idx + 1) % plumbLines.length]}% plumb line`).trim(),
+        };
+      } else {
+        const nextAxis = plumbLines[(idx + 1) % plumbLines.length];
+        const kind = cadenceRole === 'pinned-showcase' ? 'sticky-aperture-once' : defaultBatons[idx % defaultBatons.length];
+        beatObj.batonToNext = {
+          kind,
+          axisPct: nextAxis,
+          note: `Carry ${plumbAnchorPct}% / ${nextAxis}% plumb axis across seam into Beat ${idx + 2}`,
+        };
+      }
+    }
+    return beatObj;
+  });
+
+  const validation = validateStoryBlueprint({ intent, plumbLines, beats, allowMultiPin, motionContract });
+  const refColorLine = refBlueprint?.colorShare?.[0]?.hex
+    ? `- Visual Reference Grounding: Polarity=${refBlueprint.polarity}, primary=${refBlueprint.colorShare[0].hex} (${refBlueprint.colorShare[0].sharePct}%), accent=${refBlueprint.colorShare[2]?.hex || refBlueprint.colorShare[1]?.hex || 'reference'}`
+    : `- Visual Styling: Reference/Visual-First (do NOT hardcode generic SaaS colors or boxed cards).`;
+
+  const keyframePromptBlocks = beats.map((b) => {
+    const lines = [
+      `### Beat ${b.index} (${b.id}) — 1 Beat = 1 Claim`,
+      `- Claim (L1): "${b.claim}"${b.dek ? `\n- Supporting Dek (L2): "${b.dek}"` : ''}`,
+      `- Evidence & Cadence: evidenceType=${b.evidenceType}, cadenceRole=${b.cadenceRole}, heightBand=${b.heightBand}`,
+      `- Shared Page Plumb Lines (%): [${plumbLines.join(', ')}] (Anchor this beat's primary column at ${b.plumbAnchorPct}%)`,
+      b.batonToNext
+        ? `- Baton to Next Beat: ${b.batonToNext.kind} along ${b.batonToNext.axisPct}% (${b.batonToNext.note})`
+        : `- Baton to Next Beat: Closing colophon beat (anchor footer columns onto shared plumb lines)`,
+      `- Motion Contract: idleLoopPolicy=${motionContract.idleLoopPolicy}${motionContract.scrollArchetype ? `, scrollArchetype=${motionContract.scrollArchetype}` : ''}, forbidIdleMediaBreathe=${motionContract.forbidIdleMediaBreathe}, choreography=[${motionContract.scrollChoreography.join(', ')}]`,
+      refColorLine,
+    ];
+    return lines.join('\n');
+  });
+
+  return {
+    schemaVersion: 'designflow-story-blueprint-v1',
+    valid: validation.valid,
+    violations: validation.violations,
+    intent,
+    plumbLines,
+    allowMultiPin,
+    motionContract,
+    antiPptContracts: {
+      oneClaimPerBeat: true,
+      maxPinnedShowcases: allowMultiPin ? 'unlimited' : 1,
+      forbidUniform100vhRuns: true,
+      forbidMandatoryScrollSnap: true,
+      webNativeBatonOnly: true,
+    },
+    beats,
+    keyframePromptBlocks,
+  };
+}
+
+function validateStoryBlueprint({ intent, beats, allowMultiPin = false, motionContract = null }) {
+  const violations = [];
+  const add = (code, beatId, detail) => violations.push({ code, beatId, detail });
+
+  if (!intent || STORY_PLACEHOLDER_RE.test(intent)) {
+    add('PLACEHOLDER_OR_EMPTY_CLAIM', 'intent', 'Intent is empty or contains placeholder text.');
+  }
+  if (!beats.length) {
+    add('PLACEHOLDER_OR_EMPTY_CLAIM', 'beats', 'At least one story beat is required.');
+  }
+
+  let pinnedCount = 0;
+  let consecutive100vh = 0;
+
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i];
+    if (!b.claim || STORY_PLACEHOLDER_RE.test(b.claim) || (b.dek && STORY_PLACEHOLDER_RE.test(b.dek))) {
+      add('PLACEHOLDER_OR_EMPTY_CLAIM', b.id, `Beat "${b.id}" has empty or placeholder claim/dek text.`);
+    }
+    if (!STORY_EVIDENCE_TYPES.includes(b.evidenceType)) {
+      add('BEAT_CLAIM_OVERLOAD', b.id, `Unsupported evidenceType "${b.evidenceType}" (avoid multi-card walls; use one of: ${STORY_EVIDENCE_TYPES.join(', ')}).`);
+    }
+    if ((Number.isFinite(b.cardCount) && b.cardCount > 3) || (Number.isFinite(b.primaryCtaCount) && b.primaryCtaCount > 1) || (Array.isArray(b.claims) && b.claims.length > 1)) {
+      add('BEAT_CLAIM_OVERLOAD', b.id, `Beat "${b.id}" violates 1-Beat-1-Claim budget (cardCount<=3, primaryCta<=1, single claim).`);
+    }
+    if (!STORY_CADENCE_ROLES.includes(b.cadenceRole)) {
+      add('INVALID_CADENCE_ROLE', b.id, `Unknown cadenceRole "${b.cadenceRole}".`);
+    }
+    if (!STORY_HEIGHT_BANDS.includes(b.heightBand)) {
+      add('INVALID_HEIGHT_BAND', b.id, `Unknown heightBand "${b.heightBand}".`);
+    }
+    if (i > 0 && b.cadenceRole === beats[i - 1].cadenceRole && b.repeat !== 'intended') {
+      add('CADENCE_REPEAT_WITHOUT_INTENT', b.id, `Consecutive cadenceRole "${b.cadenceRole}" repeats "${beats[i - 1].id}" without repeat: "intended".`);
+    }
+    if (b.cadenceRole === 'pinned-showcase') pinnedCount++;
+    if (b.heightBand === 'rigid-100vh') {
+      consecutive100vh++;
+      if (consecutive100vh >= 3) {
+        add('PPT_UNIFORM_100VH_BLUEPRINT', b.id, '3+ consecutive beats locked to rigid-100vh produce a slide-deck cadence.');
+      }
+    } else {
+      consecutive100vh = 0;
+    }
+    if (b.batonToNext && !WEB_BATON_KINDS.includes(b.batonToNext.kind)) {
+      add('INVALID_WEB_BATON_KIND', b.id, `Baton kind "${b.batonToNext.kind}" is not web-native (allowed: ${WEB_BATON_KINDS.join(', ')}).`);
+    }
+  }
+
+  if (!allowMultiPin && pinnedCount > 1) {
+    add('PPT_MULTI_PIN_BLUEPRINT', 'beats', `${pinnedCount} pinned-showcase beats exceed max 1 pinned section (PPT scrolljacking risk).`);
+  }
+  if (motionContract && !MOTION_IDLE_POLICIES.includes(motionContract.idleLoopPolicy)) {
+    add('INVALID_MOTION_CONTRACT', 'motionContract', `Unsupported idleLoopPolicy "${motionContract.idleLoopPolicy}" (allowed: ${MOTION_IDLE_POLICIES.join(', ')}).`);
+  }
+
+  return { valid: violations.length === 0, violations };
+}
+
+async function cmdStoryBlueprint() {
+  const beatsFlag = getFlag('--beats', null);
+  const claimsFlag = getFlag('--claims', getFlag('--features', null));
+  const intent = getFlag('--intent', 'Editorial narrative experience');
+  const plumbFlag = getFlag('--plumb-lines', null);
+  const bpFlag = getFlag('--blueprint', null);
+  const motionBpFlag = getFlag('--motion-blueprint', null);
+  const idleLoopFlag = getFlag('--idle-loop', null);
+  const motionChoreoFlag = getFlag('--motion-choreography', null);
+  const allowMultiPin = hasFlag('--allow-multi-pin');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'story-blueprint')));
+  ensureDir(outDir);
+
+  let rawInput = null;
+  if (beatsFlag) {
+    const absBeats = path.resolve(beatsFlag);
+    if (!fs.existsSync(absBeats)) throw new Error(`Beats file not found: ${absBeats}`);
+    rawInput = JSON.parse(fs.readFileSync(absBeats, 'utf8'));
+  } else if (claimsFlag) {
+    const trimmed = String(claimsFlag).trim();
+    const maybeFile = path.resolve(trimmed);
+    if (fs.existsSync(maybeFile) && fs.statSync(maybeFile).isFile()) {
+      rawInput = JSON.parse(fs.readFileSync(maybeFile, 'utf8'));
+    } else {
+      rawInput = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  const hasBeats = Array.isArray(rawInput) ? rawInput.length > 0 : Array.isArray(rawInput?.beats) && rawInput.beats.length > 0;
+  if (!hasBeats) {
+    throw new Error('Usage: --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--blueprint <blueprint.json>] [--allow-multi-pin] [--strict] --out <outDir>');
+  }
+
+  const refBlueprint = bpFlag && fs.existsSync(path.resolve(bpFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(bpFlag), 'utf8'))
+    : null;
+  const motionBlueprint = motionBpFlag && fs.existsSync(path.resolve(motionBpFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(motionBpFlag), 'utf8'))
+    : null;
+  const plumbLines = resolveStoryPlumbLines(plumbFlag, rawInput, refBlueprint);
+  const motionContractInput = {
+    ...(idleLoopFlag ? { idleLoopPolicy: idleLoopFlag } : {}),
+    ...(motionChoreoFlag ? { scrollChoreography: motionChoreoFlag.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+  };
+  const compiled = compileStoryBlueprint({ rawInput, intent, plumbLines, refBlueprint, motionBlueprint, allowMultiPin, motionContractInput });
+
+  const boardPath = path.join(outDir, 'story-blueprint-board.png');
+  const plumbTracks = plumbLines
+    .map((pct) => `<div class="pguide" style="left:${pct}%;"><span>${pct}%</span></div>`)
+    .join('');
+  const beatRowsHtml = compiled.beats
+    .map((b) => {
+      const batonText = b.batonToNext ? `${b.batonToNext.kind} @ ${b.batonToNext.axisPct}%` : 'Closing colophon';
+      return `<div class="brow">
+        <div class="bmeta"><span class="bid">${escapeHtml(b.id)}</span><span class="pill">${escapeHtml(b.cadenceRole)}</span><span class="pill band">${escapeHtml(b.heightBand)}</span></div>
+        <div class="bclaim">${escapeHtml(b.claim)}</div>
+        <div class="bbaton"><span>Evidence: ${escapeHtml(b.evidenceType)} · Plumb: ${b.plumbAnchorPct}%</span><span>Baton → ${escapeHtml(batonText)}</span></div>
+      </div>`;
+    })
+    .join('');
+  const violHtml = compiled.violations.length
+    ? compiled.violations.map((v) => `<div class="verr"><b>${escapeHtml(v.code)}</b> (${escapeHtml(v.beatId)}): ${escapeHtml(v.detail)}</div>`).join('')
+    : '<div class="vok">ALL STORYBOARD CONTRACTS VALID · 1 BEAT = 1 CLAIM · WEB PLUMB-LINE CONTINUITY READY</div>';
+
+  const boardHtml = `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; padding:28px 34px; background:#0D1017; color:#F4F3EF; font-family:-apple-system, "Segoe UI", sans-serif; }
+    .hdr { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #262C38; padding-bottom:12px; margin-bottom:18px; }
+    .tag { font-size:11px; letter-spacing:0.08em; color:#6EE7B7; font-weight:700; text-transform:uppercase; }
+    h1 { margin:5px 0 0; font-size:22px; letter-spacing:-0.02em; }
+    .status { font-family:Consolas, monospace; font-size:13px; font-weight:700; padding:6px 12px; border-radius:6px; background:${compiled.valid ? '#102A20' : '#2D1216'}; color:${compiled.valid ? '#34D399' : '#F87171'}; border:1px solid ${compiled.valid ? '#10B981' : '#EF4444'}; }
+    .stage { position:relative; background:#121620; border:1px solid #262C38; padding:26px 20px 18px; margin-bottom:14px; }
+    .pguide { position:absolute; top:0; bottom:0; border-left:1.5px dashed rgba(255, 90, 31, 0.72); pointer-events:none; }
+    .pguide span { position:absolute; top:4px; left:4px; font-family:Consolas, monospace; font-size:10px; color:#FF8457; background:#0D1017; padding:1px 4px; }
+    .brow { position:relative; z-index:2; background:rgba(20, 24, 34, 0.92); border:1px solid #2A3244; padding:11px 14px; margin-bottom:10px; }
+    .bmeta { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+    .bid { font-family:Consolas, monospace; font-size:12px; font-weight:700; color:#00FFB3; }
+    .pill { font-family:Consolas, monospace; font-size:10px; padding:2px 7px; background:#1E2636; color:#D1D5DB; border:1px solid #334155; }
+    .pill.band { color:#FCD34D; }
+    .bclaim { font-size:15px; font-weight:600; color:#F9FAFB; margin-bottom:5px; }
+    .bbaton { display:flex; justify-content:space-between; font-family:Consolas, monospace; font-size:11px; color:#9CA3AF; }
+    .vok { padding:10px 12px; background:#10221C; border:1px solid #10B981; color:#6EE7B7; font-family:Consolas, monospace; font-size:12px; }
+    .verr { padding:8px 12px; background:#231318; border:1px solid #EF4444; color:#FCA5A5; font-family:Consolas, monospace; font-size:11px; margin-bottom:6px; }
+  </style></head><body>
+    <div class="hdr">
+      <div><div class="tag">DesignFlow v0.6.0 · Logical Editorial Storyboard (${compiled.beats.length} Beats · Plumb [${plumbLines.join('%, ')}%] · Motion: idle=${escapeHtml(compiled.motionContract.idleLoopPolicy)})</div><h1>${escapeHtml(intent)}</h1></div>
+      <div class="status">${compiled.valid ? 'VALID STORYBOARD' : `BLOCKED (${compiled.violations.length} VIOLATION)`}</div>
+    </div>
+    <div class="stage">${plumbTracks}${beatRowsHtml}</div>
+    <div>${violHtml}</div>
+  </body></html>`;
+  const boardHeight = Math.max(540, Math.min(1200, 210 + compiled.beats.length * 105));
+  runChromeScreenshotFromHtml(boardHtml, boardPath, { width: 1440, height: boardHeight, virtualTimeMs: 1400 });
+
+  const jsonPath = path.join(outDir, 'story-blueprint.json');
+  const result = { ...compiled, jsonPath, boardPath };
+  fs.writeFileSync(jsonPath, JSON.stringify(result, null, 2), 'utf8');
+  console.log(`[STORY-BLUEPRINT] valid=${compiled.valid} | beats=${compiled.beats.length} | plumb=[${plumbLines.join(',')}] | violations=${compiled.violations.length} -> ${boardPath}`);
+  console.log(JSON.stringify(result, null, 2));
+
+  if (strict && !compiled.valid) {
+    process.exit(1);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2814,24 +4243,28 @@ function cmdInstallSkill() {
     if (hasFlag('--harvest')) await cmdHarvest();
     else if (hasFlag('--harvest-scroll')) await cmdHarvestScroll();
     else if (hasFlag('--audit-scroll')) await cmdAuditScroll();
-    else if (hasFlag('--ux-blueprint')) await cmdUxBlueprint();
-    else if (hasFlag('--audit-ux')) await cmdAuditUx();
-    else if (hasFlag('--decompile')) await cmdDecompile();
     else if (hasFlag('--keyframe-board')) await cmdKeyframeBoard();
     else if (hasFlag('--optical-diff')) await cmdOpticalDiff();
+    else if (hasFlag('--decompile-motion')) await cmdDecompileMotion();
+    else if (hasFlag('--decompile')) await cmdDecompile();
     else if (hasFlag('--floor-gate')) await cmdFloorGate();
+    else if (hasFlag('--audit-ux')) await cmdAuditUx();
+    else if (hasFlag('--ux-blueprint')) await cmdUxBlueprint();
+    else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.4.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.7.0 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
+  node ceiling-taste.mjs --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--idle-loop forbid|ticker-only|ambient] [--motion-choreography <csv>] [--blueprint <blueprint.json>] [--motion-blueprint <motion-blueprint.json>] [--allow-multi-pin] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source minimal|godly|mixed] [--urls <csv>] [--local <dir>] [--count 8] --out <dir>
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
-  node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--strict] --out <dir>
-  node ceiling-taste.mjs --decompile --space-ref <pathOrIdx> [--color-ref <pathOrIdx>] [--harvest-file <harvest.json>] --out <dir>
-  node ceiling-taste.mjs --keyframe-board --keyframes <dirOrCsv> [--blueprint <blueprint.json>] --out <dir>
+  node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>
+  node ceiling-taste.mjs --decompile --space-ref <pathOrIdx> [--color-ref <pathOrIdx>] [--harvest-file <harvest.json>] [--live-url <urlOrHtml>] [--with-motion] --out <dir>
+  node ceiling-taste.mjs --decompile-motion --url <urlOrHtml> [--size 1440x810] --out <dir>
+  node ceiling-taste.mjs --keyframe-board --keyframes <dirOrCsv> [--blueprint <blueprint.json>] [--story-blueprint <story-blueprint.json>] --out <dir>
   node ceiling-taste.mjs --optical-diff --target <keyframeImg> (--html <htmlOrDir> | --render <png>) [--section <selector> | --scroll-y <px>] --out <dir> [--size 1440x900]
-  node ceiling-taste.mjs --floor-gate --target-dir <htmlDir> --out <dir> [--motion] [--strict]
+  node ceiling-taste.mjs --floor-gate --target-dir <htmlDir> --out <dir> [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]
   node ceiling-taste.mjs --install-skill [--targets <csvDirs>] [--copy] [--dry-run]`);
       process.exit(1);
     }

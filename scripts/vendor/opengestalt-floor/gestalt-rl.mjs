@@ -154,7 +154,7 @@ function walkFiles(dir, exts) {
   if (!fs.existsSync(dir)) return out;
   const walk = (curr) => {
     for (const e of fs.readdirSync(curr, { withFileTypes: true })) {
-      if (e.isDirectory() && (e.name === '.gestalt-build' || e.name === 'node_modules' || e.name === '.git')) continue;
+      if (e.isDirectory() && (e.name === '.gestalt-build' || e.name === '.ceiling' || e.name === 'node_modules' || e.name === '.git')) continue;
       const full = path.join(curr, e.name);
       if (e.isDirectory()) walk(full);
       else if (exts.includes(path.extname(e.name).toLowerCase())) out.push(full);
