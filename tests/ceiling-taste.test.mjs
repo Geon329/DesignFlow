@@ -1268,3 +1268,235 @@ test('v0.8.1 calibration: fluid clamp spacing + optical size-matched SVG strokes
   assert.equal(extRep.interactionPass, true);
   assert.equal(extRep.coveredEdgeStates.length, 3, `expected 3 edge states, got ${extRep.coveredEdgeStates.join(',')}`);
 });
+
+test('flow-blueprint and audit-flow verify multi-step task completion, catch dead clicks/missing wayfinding, and pass explicit & auto walkthroughs', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v09-flow-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const fbOut = path.join(root, 'flow-bp');
+  await exec(
+    process.execPath,
+    [cli, '--flow-blueprint', '--profile', 'task-tool', '--intent', '거래 기록 추가', '--steps', '대시보드,트렌드 전환,거래 모달,입력 및 저장,Esc 복원', '--out', fbOut],
+    { timeout: 30000 }
+  );
+  const fb = JSON.parse(fs.readFileSync(path.join(fbOut, 'flow-blueprint.json'), 'utf8'));
+  assert.equal(fb.steps.length, 5);
+  assert.equal(fb.exceedsStepBudget, false);
+  assert.ok(fs.existsSync(path.join(fbOut, 'flow-blueprint-board.png')));
+
+  // Bad flow: identical flat nav (no wayfinding active state) + dead click button + unclosable dialog
+  const badDir = path.join(root, 'bad-flow');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body { margin:0; font-family:sans-serif; }
+      header nav { display:flex; gap:12px; padding:12px; }
+      header nav a { color:#222; text-decoration:none; }
+      #badDlg { display:none; padding:16px; border:1px solid #000; }
+      #badDlg.open { display:block; }
+    </style></head><body>
+      <header><nav><a href="#a">메뉴1</a><a href="#b">메뉴2</a><a href="#c">메뉴3</a></nav></header>
+      <main>
+        <button id="deadBtn" type="button">아무반응없는버튼</button>
+        <button id="openBad" type="button">모달열기</button>
+        <div id="badDlg" role="dialog"><p>안 닫히는 모달</p></div>
+      </main>
+      <script>
+        document.getElementById('openBad').addEventListener('click', () => {
+          document.getElementById('badDlg').classList.add('open');
+        });
+      </script>
+    </body></html>`
+  );
+  const badScenario = path.join(root, 'bad-scenario.json');
+  fs.writeFileSync(
+    badScenario,
+    JSON.stringify({
+      intent: 'Broken task journey',
+      steps: [
+        { action: 'click', selector: '#deadBtn', title: 'Dead button click' },
+        { action: 'click', selector: '#openBad', title: 'Open unclosable modal' },
+        { action: 'key', key: 'Escape', title: 'Try closing modal with Escape' },
+        { action: 'click', selector: '#nonexistent', title: 'Missing CTA step', expect: { textIncludes: 'DONE' } },
+      ],
+    })
+  );
+
+  const badOut = path.join(root, 'bad-flow-out');
+  await exec(process.execPath, [cli, '--audit-flow', '--target', badDir, '--flow', badScenario, '--profile', 'task-tool', '--out', badOut], { timeout: 60000 });
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'flow-audit.json'), 'utf8'));
+  assert.equal(badRep.flowPass, false);
+  assert.equal(badRep.redesignBrief.hypotheses.length, 2);
+  const badCodes = badRep.violations.map((v) => v.code);
+  assert.ok(badCodes.includes('FLOW_MISSING_WAYFINDING_STATE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('FLOW_DEAD_CLICK_STEP'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('FLOW_STEP_FAILURE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('FLOW_BROKEN_BACK_RESTORATION'), `got ${badCodes}`);
+
+  // Good flow: active wayfinding tab + multi-step tab switch -> modal open -> type -> save -> Escape restore
+  const goodDir = path.join(root, 'good-flow');
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body { margin:0; padding:16px; font-family:sans-serif; }
+      header nav { display:flex; gap:12px; margin-bottom:16px; }
+      header nav button { min-height:44px; padding:8px 14px; border:1px solid #d1d5db; background:#fff; }
+      header nav button[aria-selected="true"] { background:#2454dc; color:#fff; border-color:#2454dc; font-weight:700; }
+      button.pri { min-height:44px; padding:10px 16px; background:#2454dc; color:#fff; border:0; }
+      dialog { padding:20px; border:1px solid #111; }
+    </style></head><body>
+      <header><nav>
+        <button type="button" id="tabDash" aria-selected="true">대시보드</button>
+        <button type="button" id="tabTrend" aria-selected="false">트렌드</button>
+        <button type="button" id="tabCal" aria-selected="false">배당</button>
+      </nav></header>
+      <main>
+        <div id="viewLabel">현재 보기: 대시보드</div>
+        <div id="savedList">저장된 종목 없음</div>
+        <button type="button" id="openDlg" class="pri">거래 추가</button>
+        <dialog id="txDlg"><form id="txForm">
+          <input id="symInput" type="text" placeholder="종목" />
+          <button type="button" id="saveBtn" class="pri">저장 완료</button>
+        </form></dialog>
+      </main>
+      <script>
+        const tabs = ['tabDash', 'tabTrend', 'tabCal'].map((id) => document.getElementById(id));
+        tabs.forEach((btn) => btn.addEventListener('click', () => {
+          tabs.forEach((t) => t.setAttribute('aria-selected', String(t === btn)));
+          document.getElementById('viewLabel').textContent = '현재 보기: ' + btn.textContent;
+        }));
+        const dlg = document.getElementById('txDlg');
+        document.getElementById('openDlg').addEventListener('click', () => dlg.showModal());
+        document.getElementById('saveBtn').addEventListener('click', () => {
+          document.getElementById('savedList').textContent = '기록 완료: ' + document.getElementById('symInput').value;
+        });
+      </script>
+    </body></html>`
+  );
+  const goodScenario = path.join(root, 'good-scenario.json');
+  fs.writeFileSync(
+    goodScenario,
+    JSON.stringify({
+      intent: '트렌드 전환 후 거래 기록 및 Esc 닫기',
+      steps: [
+        { action: 'click', selector: '#tabTrend', title: '트렌드 탭 전환', expect: { textIncludes: '현재 보기: 트렌드' } },
+        { action: 'click', selector: '#openDlg', title: '거래 추가 모달 열기', expect: { selectorVisible: '#symInput' } },
+        { action: 'type', selector: '#symInput', value: 'NVDA', title: '종목 코드 입력' },
+        { action: 'click', selector: '#saveBtn', title: '저장 완료 클릭', expect: { textIncludes: '기록 완료: NVDA' } },
+        { action: 'key', key: 'Escape', title: 'Esc 닫기 · 문맥 복원' },
+      ],
+    })
+  );
+
+  const goodOut = path.join(root, 'good-flow-out');
+  await exec(process.execPath, [cli, '--audit-flow', '--target', goodDir, '--flow', goodScenario, '--profile', 'task-tool', '--strict', '--out', goodOut], { timeout: 60000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'flow-audit.json'), 'utf8'));
+  assert.equal(goodRep.flowPass, true);
+  assert.equal(goodRep.rFlow, 100);
+  assert.equal(goodRep.metrics.deadClickCount, 0);
+  assert.equal(goodRep.paths.stepShots.length, 5);
+});
+
+test('system-blueprint generates 3-tier tokens and audit-system catches destructive CTA/proximity/dark-mode collapse while passing dual-theme system', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v09-system-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const sbOut = path.join(root, 'sys-bp');
+  await exec(process.execPath, [cli, '--system-blueprint', '--accent', '#2454dc', '--polarity', 'dual', '--out', sbOut], { timeout: 30000 });
+  const generatedCss = fs.readFileSync(path.join(sbOut, 'system-tokens.css'), 'utf8');
+  assert.match(generatedCss, /--p-brand-500/);
+  assert.match(generatedCss, /--bg-canvas: var\(--p-neutral-50\)/);
+  assert.match(generatedCss, /\[data-theme="dark"\]/);
+  assert.match(generatedCss, /\.btn:disabled/);
+  assert.ok(fs.existsSync(path.join(sbOut, 'system-blueprint-board.png')));
+
+  // Bad system: primitive leak, zero semantic tokens, destructive looks like primary, no disabled style, proximity failure, unprotected media text, dark collapse
+  const badDir = path.join(root, 'bad-sys');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      :root { --blue-600:#2563eb; --gray-100:#f3f4f6; --gray-900:#111827; --red-500:#ef4444; }
+      body { margin:0; padding:16px; background:var(--gray-100); color:var(--gray-900); font-family:sans-serif; }
+      .a { color:var(--gray-900); } .b { background:var(--gray-100); } .c { border-color:var(--blue-600); }
+      .d { color:var(--blue-600); } .e { background:var(--blue-600); } .f { outline-color:var(--blue-600); }
+      button { padding:10px 16px; background:var(--blue-600); color:#fff; border:0; cursor:pointer; }
+      .card-wrap { display:flex; gap:12px; }
+      .card { padding:12px; background:#fff; }
+      .c1 { border-radius:4px; } .c2 { border-radius:4px; } .c3 { border-radius:20px; }
+      .bad-field label { display:block; margin-bottom:20px; }
+      .bad-field input { display:block; margin-bottom:2px; padding:8px; }
+      .hero-media { position:relative; width:360px; height:180px; }
+      .hero-media img { width:360px; height:180px; display:block; background:#ddd; }
+      .hero-media h2 { position:absolute; top:20px; left:20px; margin:0; color:#fff; }
+      [data-theme="dark"] body { background:#181818; color:#262626; }
+    </style></head><body>
+      <main>
+        <div class="hero-media"><img width="360" height="180" alt="cover" /><h2>사진 위 무방비 흰 글씨</h2></div>
+        <div class="bad-field">
+          <label for="n1">이름</label><input id="n1" type="text" />
+          <label for="n2">금액</label><input id="n2" type="text" />
+        </div>
+        <div>
+          <button type="button">저장</button>
+          <button type="button">삭제</button>
+        </div>
+        <div class="card-wrap"><div class="card c1">1</div><div class="card c2">2</div><div class="card c3">3</div></div>
+      </main>
+    </body></html>`
+  );
+
+  const badOut = path.join(root, 'bad-sys-out');
+  await exec(process.execPath, [cli, '--audit-system', '--target', badDir, '--profile', 'task-tool', '--check-dark', '--out', badOut], { timeout: 60000 });
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'system-audit.json'), 'utf8'));
+  assert.equal(badRep.systemPass, false);
+  assert.equal(badRep.redesignBrief.hypotheses.length, 2);
+  const badCodes = badRep.violations.map((v) => v.code);
+  assert.ok(badCodes.includes('SYS_NO_SEMANTIC_TOKENS'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_PRIMITIVE_LEAK_TO_COMPONENTS'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_DESTRUCTIVE_LOOKS_LIKE_PRIMARY'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_MISSING_DISABLED_STATE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_MISSING_INPUT_ERROR_STATE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_PROXIMITY_LAW_VIOLATION'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_INCONSISTENT_CARD_RADIUS'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('ART_TEXT_ON_MEDIA_UNPROTECTED'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYS_DARK_MODE_CONTRAST_COLLAPSE'), `got ${badCodes}`);
+
+  // Good system: uses generated system-tokens.css directly + scrim-protected hero + consistent cards & proximity
+  const goodDir = path.join(root, 'good-sys');
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(path.join(goodDir, 'system-tokens.css'), generatedCss);
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><link rel="stylesheet" href="system-tokens.css" /><style>
+      body { margin:0; padding:24px; background:var(--bg-canvas); color:var(--ink-primary); font-family:sans-serif; }
+      .hero-media { position:relative; width:360px; height:180px; margin-bottom:20px; }
+      .hero-media img { width:360px; height:180px; display:block; background:#ddd; }
+      .hero-media .scrim { position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.8)); padding:20px; color:#fff; }
+      .cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-top:16px; }
+    </style></head><body>
+      <main>
+        <div class="hero-media"><img width="360" height="180" alt="cover" /><div class="scrim"><h2>스크림 보호 제목</h2></div></div>
+        <div class="field"><label for="g1">종목</label><input id="g1" class="input" type="text" /></div>
+        <div class="field"><label for="g2">수량</label><input id="g2" class="input" type="text" /></div>
+        <div style="display:flex;gap:12px;">
+          <button type="button" class="btn btn-primary">저장</button>
+          <button type="button" class="btn">취소</button>
+          <button type="button" class="btn btn-danger">삭제</button>
+          <button type="button" class="btn btn-primary" disabled>비활성</button>
+        </div>
+        <div class="cards"><div class="card">카드 1</div><div class="card">카드 2</div><div class="card">카드 3</div></div>
+      </main>
+    </body></html>`
+  );
+
+  const goodOut = path.join(root, 'good-sys-out');
+  await exec(process.execPath, [cli, '--audit-system', '--target', goodDir, '--profile', 'task-tool', '--check-dark', '--strict', '--out', goodOut], { timeout: 60000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'system-audit.json'), 'utf8'));
+  assert.equal(goodRep.systemPass, true);
+  assert.equal(goodRep.rSystem, 100);
+  assert.equal(goodRep.polarityParity.tested, true);
+  assert.ok(goodRep.polarityParity.darkBodyContrast >= 4.5);
+});

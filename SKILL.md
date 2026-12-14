@@ -3,9 +3,9 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.8.1 (UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Craft & IxD Gates × CDP Floor)
+# DesignFlow / Ceiling-Taste v0.9.0 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
 
-**Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX first (`--ux-blueprint` for `task-tool` / `brownfield` OR `--story-blueprint` for `narrative-funnel` greenfield), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-scroll --strict` (Seam, Plumb-Line & Anti-PPT gate), and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
+**Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
 ## Mode Selection Gate (Before Stage 0)
 - **Mode A — Greenfield (`--mode greenfield`, New Website / App from Scratch):**
@@ -32,6 +32,12 @@ node scripts/ceiling-taste.mjs --story-blueprint \
   --claims "Pocket field instrument overview,Three-second acoustic field captures,Machined aluminum specs,Batch 01 reservation" \
   --plumb-lines "2.1,34.3,66.7" --idle-loop forbid \
   --strict --out .ceiling/stage0-story
+```
+- **Stage 0B & 0C — Multi-Step User Flow & 3-Tier Design System Blueprints (`--flow-blueprint` & `--system-blueprint`):**
+  Lock multi-step task paths (`<= 5` steps, `maxFittsId <= 6.2`, active wayfinding, back-restoration) AND generate 3-tier CSS (`Primitive → Semantic → Component` + Dark Parity) before building multi-screen apps:
+```bash
+node scripts/ceiling-taste.mjs --flow-blueprint --profile task-tool --intent "자산 추가 여정" --steps "대시보드,거래추가,입력후저장,Esc복원" --out .ceiling/stage0-flow
+node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --out .ceiling/stage0-system
 ```
 
 ## Stage 0 — Live Gallery Harvest & Full-Scroll Rhythm (`--harvest` + `--harvest-scroll`)
@@ -106,7 +112,24 @@ node scripts/ceiling-taste.mjs --audit-interaction \
   --out .ceiling/stage4-interaction
 ```
 Must pass: `interactionPass === true`, `rInteraction >= 85`, `criticalViolations.length === 0`.
-4. Run OpenGestalt's deterministic Chrome CDP checks (deliberately ignoring `R_pixel` so calm art & dark cinema are never penalized; pass `--story-blueprint` and `--scroll-audit` so quiet `idleLoopPolicy=forbid` editorial pages are scored on scroll craft rather than forced into fake idle animations):
+4. **Stage 4D — Multi-Step User Flow & Synthetic Usability Gate (`--audit-flow --strict`):**
+   Execute real multi-step journeys (`--flow scenario.json` or auto-discovery exploratory walkthrough), catching dead clicks (`FLOW_DEAD_CLICK_STEP`), broken back/Esc restoration, missing wayfinding active states, and high Fitts's Law difficulty (`ID > 6.2`):
+```bash
+node scripts/ceiling-taste.mjs --audit-flow \
+  --target . [--flow .ceiling/stage0-flow/flow-blueprint.json] \
+  --profile task-tool --strict \
+  --out .ceiling/stage4-flow
+```
+Must pass: `flowPass === true`, `rFlow >= 85`, `metrics.deadClickCount === 0`, `criticalViolations.length === 0`.
+5. **Stage 4E — 3-Tier Design System, Component Matrix & Polarity Parity Gate (`--audit-system [--check-dark] --strict`):**
+   Verify semantic token separation (`SYS_NO_SEMANTIC_TOKENS`), disabled/invalid state differentiation, destructive-vs-primary button isolation, Gestalt Law of Proximity on form groups, unprotected text-on-media contrast, and dark-mode contrast parity:
+```bash
+node scripts/ceiling-taste.mjs --audit-system \
+  --target . --profile task-tool [--check-dark] --strict \
+  --out .ceiling/stage4-system
+```
+Must pass: `systemPass === true`, `rSystem >= 85`, `criticalViolations.length === 0`.
+6. Run OpenGestalt's deterministic Chrome CDP checks (deliberately ignoring `R_pixel` so calm art & dark cinema are never penalized; pass `--story-blueprint` and `--scroll-audit` so quiet `idleLoopPolicy=forbid` editorial pages are scored on scroll craft rather than forced into fake idle animations):
 ```bash
 node scripts/ceiling-taste.mjs --floor-gate \
   --target-dir . --out .ceiling/stage4-floor \

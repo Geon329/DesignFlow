@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.8.1 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.9.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
- * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Logical Storyboard
- * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate + Full-Spectrum Craft & IxD Gates:
+ * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Multi-Step User Flow + 3-Tier Design System
+ * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
  *   --ux-blueprint       Partition task-tool features L1->L2->L3 [--mode greenfield|brownfield]
+ *   --flow-blueprint     Design multi-step task journeys & executable walkthrough template
+ *   --system-blueprint   Emit 3-tier Primitive->Semantic->Component tokens + dark parity CSS
  *   --story-blueprint    Compile & validate narrative-funnel 1-claim beats, plumb lines, batons & motionContract
  *   --audit-ux           CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
  *   --audit-craft        CDP typography/CJK/writing/iconography & design-token audit
  *   --audit-interaction  CDP hover IxD, modal Trap/Esc/Restore, edge states & mobile 44px audit
+ *   --audit-flow         CDP multi-step walkthrough, dead-click, Fitts ID, wayfinding & back-restore audit
+ *   --audit-system       CDP semantic token, component variant/disabled/danger, proximity & dark-mode parity audit
  *   --harvest            Harvest real S-tier references onto a Recognition Board
  *   --decompile          Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
  *   --decompile-motion   Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
@@ -28,8 +32,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { runAuditCraft } from './lib/craft-audit.mjs';
+import { runAuditFlow, runFlowBlueprint } from './lib/flow-audit.mjs';
 import { buildRedesignBrief } from './lib/hypotheses.mjs';
 import { runAuditInteraction } from './lib/interaction-audit.mjs';
+import { runAuditSystem, runSystemBlueprint } from './lib/system-audit.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -4252,6 +4258,84 @@ async function cmdAuditInteraction() {
   });
 }
 
+async function cmdFlowBlueprint() {
+  const intent = getFlag('--intent', 'Multi-step core user journey');
+  const stepsRaw = getFlag('--steps', getFlag('--claims', ''));
+  const profile = getFlag('--profile', 'task-tool');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'flow-blueprint')));
+  return await runFlowBlueprint({
+    intent,
+    stepsRaw,
+    profile,
+    outDir,
+    runChromeScreenshotFromHtml,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdAuditFlow() {
+  const targetArg = getFlag('--target');
+  if (!targetArg) throw new Error('Usage: --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--out <dir>] [--strict]');
+  const flowArg = getFlag('--flow', null);
+  const profile = getFlag('--profile', 'task-tool');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'flow-audit')));
+  return await runAuditFlow({
+    targetArg,
+    flowArg,
+    profile,
+    strict,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdSystemBlueprint() {
+  const blueprintPath = getFlag('--blueprint', null);
+  const brandAccent = getFlag('--accent', '#2454dc');
+  const polarity = getFlag('--polarity', 'dual');
+  const profile = getFlag('--profile', 'task-tool');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'system-blueprint')));
+  return await runSystemBlueprint({
+    blueprintPath,
+    brandAccent,
+    polarity,
+    profile,
+    outDir,
+    runChromeScreenshotFromHtml,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdAuditSystem() {
+  const targetArg = getFlag('--target');
+  if (!targetArg) throw new Error('Usage: --audit-system --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--check-dark] [--out <dir>] [--strict]');
+  const profile = getFlag('--profile', 'task-tool');
+  const checkDark = hasFlag('--check-dark');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'system-audit')));
+  return await runAuditSystem({
+    targetArg,
+    profile,
+    checkDark,
+    strict,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
 function cmdInstallSkill() {
   const dryRun = hasFlag('--dry-run');
   const targetsFlag = getFlag('--targets', null);
@@ -4300,16 +4384,24 @@ function cmdInstallSkill() {
     else if (hasFlag('--audit-ux')) await cmdAuditUx();
     else if (hasFlag('--audit-craft')) await cmdAuditCraft();
     else if (hasFlag('--audit-interaction')) await cmdAuditInteraction();
+    else if (hasFlag('--audit-flow')) await cmdAuditFlow();
+    else if (hasFlag('--audit-system')) await cmdAuditSystem();
     else if (hasFlag('--ux-blueprint')) await cmdUxBlueprint();
+    else if (hasFlag('--flow-blueprint')) await cmdFlowBlueprint();
+    else if (hasFlag('--system-blueprint')) await cmdSystemBlueprint();
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.8.1 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.9.0 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
+  node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
+  node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
   node ceiling-taste.mjs --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--idle-loop forbid|ticker-only|ambient] [--motion-choreography <csv>] [--blueprint <blueprint.json>] [--motion-blueprint <motion-blueprint.json>] [--allow-multi-pin] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-craft --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
+  node ceiling-taste.mjs --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
+  node ceiling-taste.mjs --audit-system --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--check-dark] [--strict] --out <dir>
   node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source minimal|godly|mixed] [--urls <csv>] [--local <dir>] [--count 8] --out <dir>
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>

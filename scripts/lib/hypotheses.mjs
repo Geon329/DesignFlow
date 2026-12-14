@@ -201,6 +201,74 @@ const HYPOTHESIS_CATALOG = {
     hypothesis: '모바일에서 주 행동 버튼(Primary CTA)을 하단 고정 바 또는 엄지 도달 영역(화면 하단 55%)에 배치하세요.',
     verificationTask: '한 손으로 스마트폰을 쥔 상태에서 자세를 바꾸지 않고 주 행동 버튼을 1초 내 누를 수 있는지 확인하세요.',
   },
+
+  // Multi-Step User Flow & Synthetic Usability (--audit-flow)
+  FLOW_STEP_FAILURE: {
+    hypothesis: '과업 흐름 중 실패한 단계의 대상 컨트롤 노출·클릭 가능 상태·완료 조건 DOM 반영을 수정해 과업 완수를 복구하세요.',
+    verificationTask: '처음 보는 사용자가 도움 없이 해당 다단계 과업을 끝까지(100%) 완수하는지 측정하세요.',
+  },
+  FLOW_DEAD_CLICK_STEP: {
+    hypothesis: '클릭 후 URL·스크롤·DOM·모달 상태 변화가 전혀 없는 데드 클릭 요소에 실제 핸들러와 즉각적인 상태 피드백을 연결하세요.',
+    verificationTask: '사용자가 해당 컨트롤을 1회 클릭했을 때 0.2초 이내에 다음 단계 전환이나 피드백이 나타나는지 확인하세요.',
+  },
+  FLOW_EXCESSIVE_STEP_COUNT: {
+    hypothesis: '6단계를 초과하는 불필요한 중간 확인·페이지 이동을 인라인 편집이나 1클릭 드로어로 합쳐 과업 경로를 5단계 이내로 단축하세요.',
+    verificationTask: '수정 전후 동일 과업 완수까지 걸리는 총 클릭 수와 소요 시간을 비교하세요.',
+  },
+  FLOW_HIGH_FITTS_FRICTION: {
+    hypothesis: '직전 동작 위치와 다음 행동 버튼 사이의 물리적 거리를 줄이거나 버튼 클릭 면적을 키워 피츠의 법칙 난이도(ID <= 6.2)를 낮추세요.',
+    verificationTask: '연속 조작 시 마우스/엄지 이동 동선이 한 시야 권역 안에서 자연스럽게 이어지는지 확인하세요.',
+  },
+  FLOW_MISSING_WAYFINDING_STATE: {
+    hypothesis: '내비게이션 탭과 단계 표시에 [aria-current], [aria-selected="true"] 또는 명확한 활성 스타일을 부여해 현재 위치를 즉시 알리세요.',
+    verificationTask: '사용자에게 현재 어느 메뉴/단계에 있는지 물었을 때 1초 내 정확히 답하는지 확인하세요.',
+  },
+  FLOW_BROKEN_BACK_RESTORATION: {
+    hypothesis: '모달 닫기(Esc) 또는 뒤로가기(history.back) 후 화면 붕괴나 빈 화면이 발생하지 않도록 직전 경로·필터·스크롤 문맥을 복원하세요.',
+    verificationTask: '상세 진입 → 뒤로가기 왕복 시 방금 보던 위치와 조건이 유실되지 않는지 확인하세요.',
+  },
+
+  // 3-Tier Design System, Component Matrix, Proximity & Polarity Parity (--audit-system)
+  SYS_NO_SEMANTIC_TOKENS: {
+    hypothesis: '원시 색상 대신 --bg-canvas, --bg-surface, --ink-primary, --action-primary 등 역할 기반 2단계 시맨틱 CSS 토큰을 :root에 정의하세요.',
+    verificationTask: '시맨틱 토큰 수정만으로 서피스·잉크·강조색 테마 전환이 한 번에 동작하는지 확인하세요.',
+  },
+  SYS_PRIMITIVE_LEAK_TO_COMPONENTS: {
+    hypothesis: '컴포넌트 CSS가 --p-* / --blue-* 원시 팔레트 토큰을 직접 참조하지 말고 --action-primary 같은 시맨틱 토큰을 경유하도록 교체하세요.',
+    verificationTask: '브랜드/테마 변경 시 개별 컴포넌트 CSS를 1줄도 수정하지 않고 재테마링되는지 확인하세요.',
+  },
+  SYS_MISSING_DISABLED_STATE: {
+    hypothesis: 'button:disabled에 명확한 불투명도(opacity <= 0.5)·배경/글자 감쇠 및 cursor: not-allowed를 정의해 조작 불가 상태를 구분하세요.',
+    verificationTask: '비활성 버튼과 활성 버튼이 나란히 있을 때 클릭 불가 상태를 즉시 구별하는지 확인하세요.',
+  },
+  SYS_FLAT_BUTTON_VARIANTS: {
+    hypothesis: '화면 내 모든 버튼에 동일한 채움 배경을 쓰지 말고 Primary(1개) / Secondary(외곽선) / Ghost(텍스트) 변형 위계를 분리하세요.',
+    verificationTask: '4개 이상의 액션 버튼이 함께 있을 때 1순위 행동과 보조 행동이 0.5초 내 구분되는지 확인하세요.',
+  },
+  SYS_DESTRUCTIVE_LOOKS_LIKE_PRIMARY: {
+    hypothesis: '삭제·초기화·해지 등 파괴적 버튼이 일반 Primary CTA와 같은 색으로 보이지 않도록 위험(Danger) 토큰이나 고스트-위험 스타일로 격리하세요.',
+    verificationTask: '파괴적 버튼과 저장 버튼이 나란히 있을 때 실수로 삭제 버튼을 누르지 않는지 확인하세요.',
+  },
+  SYS_MISSING_INPUT_ERROR_STATE: {
+    hypothesis: '입력 폼의 :invalid 및 [aria-invalid="true"] 상태(붉은 테두리·배경 틴트·오류 메시지) 스타일을 정의하세요.',
+    verificationTask: '잘못된 값을 입력했을 때 어느 필드가 왜 오류인지 1초 내 시각적으로 인지되는지 확인하세요.',
+  },
+  SYS_INCONSISTENT_CARD_RADIUS: {
+    hypothesis: '동일 레벨의 형제 카드·패널 모서리 반경(border-radius)을 --radius-md 단일 토큰으로 통일하세요.',
+    verificationTask: '그리드 내 인접 카드들의 모서리 곡률이 일관되게 정렬되어 있는지 검수하세요.',
+  },
+  SYS_PROXIMITY_LAW_VIOLATION: {
+    hypothesis: '폼 라벨과 자기 입력칸 간격을 직전 필드 그룹 간 여백보다 좁게 유지해 게슈탈트 근접성 법칙을 지키세요.',
+    verificationTask: '여러 입력칸이 세로로 나열됐을 때 어느 라벨이 어느 입력칸의 제목인지 혼동이 없는지 확인하세요.',
+  },
+  SYS_DARK_MODE_CONTRAST_COLLAPSE: {
+    hypothesis: '다크 모드([data-theme="dark"] / prefers-color-scheme: dark)에서 본문·카드 대비(WCAG >= 4.5:1)와 표면 층위(바닥 < 카드)를 교정하세요.',
+    verificationTask: '다크 모드 전환 상태에서 모든 카드 경계와 보조 텍스트가 어둠에 묻히지 않고 읽히는지 확인하세요.',
+  },
+  ART_TEXT_ON_MEDIA_UNPROTECTED: {
+    hypothesis: '사진·영상 위에 겹치는 텍스트 뒤에 그라디언트 스크림(linear-gradient) 또는 반투명 백드롭을 넣어 배경 피사체 밝기와 무관하게 가독성을 확보하세요.',
+    verificationTask: '가장 밝은 배경 이미지 영역 위에서도 헤드라인과 본문이 4.5:1 이상 대비로 읽히는지 확인하세요.',
+  },
 };
 
 export function buildRedesignBrief({ auditType, targetLabel, profile = 'task-tool', violations = [] }) {
