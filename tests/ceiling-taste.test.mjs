@@ -939,3 +939,242 @@ test('story-blueprint --motion-blueprint inherits scrollArchetype and audit-scro
   assert.equal(auditRep.rScrollCraft, 100);
   assert.equal(auditRep.motionContractAudit.motionContractPass, true);
 });
+
+test('audit-craft catches typography/CJK/writing/icon/token defects and passes crafted tokenized page with Top-2 hypotheses', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v08-craft-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const badDir = path.join(root, 'bad-craft');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body { margin:0; padding:13px; background:#fefefe; color:#111111; font-family:Arial, sans-serif; font-size:16px; }
+      header { background:#fafafa; border-bottom:1px solid #dddddd; padding:11px; }
+      h1 { font-family:Georgia, serif; font-size:18px; color:#222222; }
+      p.wide { font-family:Verdana, sans-serif; width:1240px; line-height:1.1; color:#333333; background:#f5f5f5; }
+      .mono-note { font-family:"Times New Roman", serif; color:#444444; background:#eeeeee; }
+      .pri { background:#1b73e8; color:#ffffff; border:1px solid #1558b0; padding:8px 14px; }
+      .sec { background:#f0f0f0; color:#222222; border:1px solid #cccccc; }
+    </style></head><body>
+      <header>
+        <button class="pri">확인</button>
+        <button class="sec">OK</button>
+        <button class="icon-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1"><circle cx="12" cy="12" r="9"/></svg></button>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="1.5"><path d="M4 12h16"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="3"><path d="M12 4v16"/></svg>
+      </header>
+      <main>
+        <h1>TODO: 실제 페이지 제목</h1>
+        <p class="wide">한글 본문 문장이 단어 중간에서 잘리지 않도록 유지되어야 하는데 긴 줄과 좁은 행간이 동시에 존재하며 Lorem ipsum 더미 텍스트까지 노출되어 있습니다.</p>
+        <p class="mono-note">두번째 한글 문단에서도 keep-all 설정 없이 기본 줄바꿈이 적용되어 가독성이 떨어집니다.</p>
+        <table><tbody>
+          <tr><td class="num">12,450,000원</td><td class="num">9,820,000원</td><td class="num">1,250,000원</td><td class="num">840,000원</td></tr>
+        </tbody></table>
+      </main>
+    </body></html>`
+  );
+
+  const badOut = path.join(root, 'bad-craft-out');
+  await exec(process.execPath, [cli, '--audit-craft', '--target', badDir, '--profile', 'task-tool', '--out', badOut], { timeout: 45000 });
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'craft-audit.json'), 'utf8'));
+  assert.equal(badRep.craftPass, false);
+  assert.equal(badRep.redesignBrief.hypotheses.length, 2);
+  assert.ok(badRep.redesignBrief.verificationTask.length > 10);
+  const badCodes = badRep.violations.map((v) => v.code);
+  assert.ok(badCodes.includes('TYPO_FONT_CHAOS'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('TYPO_CJK_MISSING_KEEP_ALL'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('TYPO_MEASURE_TOO_WIDE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('TYPO_TIGHT_LINE_HEIGHT'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('TYPO_MISSING_TABULAR_NUMS'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('WRITING_VAGUE_CTA_LABEL'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('WRITING_PLACEHOLDER_LEAK'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('ICON_UNLABELED_BUTTON'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('ICON_STROKE_INCONSISTENCY'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('SYSTEM_ZERO_DESIGN_TOKENS'), `got ${badCodes}`);
+  assert.ok(fs.existsSync(badRep.paths.sheetPath));
+
+  const goodDir = path.join(root, 'good-craft');
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      :root { --bg: #faf8f5; --surface: #ffffff; --ink: #1a1917; --accent: #b45309; --space-1: 8px; --space-2: 16px; --space-3: 24px; --radius-sm: 8px; }
+      body { margin:0; padding:var(--space-3); background:var(--bg); color:var(--ink); font-family:"Segoe UI", sans-serif; font-size:16px; line-height:1.55; word-break:keep-all; }
+      header { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2); background:var(--surface); border-radius:var(--radius-sm); }
+      main { padding:var(--space-3); background:var(--surface); margin-top:var(--space-2); }
+      h1 { font-family:Georgia, serif; font-size:36px; line-height:1.2; margin:0 0 var(--space-2); }
+      p { max-width:54ch; line-height:1.6; margin:0 0 var(--space-2); }
+      .num { font-variant-numeric: tabular-nums; padding:var(--space-1) var(--space-2); }
+      .pri { background:var(--accent); color:var(--surface); border:0; padding:12px 16px; border-radius:var(--radius-sm); }
+      .icon-btn { background:transparent; border:1px solid var(--ink); padding:8px; color:var(--ink); }
+    </style></head><body>
+      <header>
+        <button type="button" class="pri">거래 저장</button>
+        <button type="button" class="icon-btn" aria-label="필터 열기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+        <button type="button" class="icon-btn" aria-label="새로고침"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12a8 8 0 1 0 3-6"/></svg></button>
+        <button type="button" class="icon-btn" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4"/></svg></button>
+      </header>
+      <main>
+        <h1>포트폴리오 자산 현황</h1>
+        <p>한글 조판 규칙과 줄 길이 제한이 지켜진 본문은 데스크톱과 모바일 모두에서 시선을 잃지 않고 읽힙니다.</p>
+        <p>모든 수치와 테이블 열은 고정폭 숫자 옵션을 통해 세로 정렬이 유지됩니다.</p>
+        <table><tbody>
+          <tr><td class="num">12,450,000원</td><td class="num">9,820,000원</td><td class="num">1,250,000원</td><td class="num">840,000원</td></tr>
+        </tbody></table>
+      </main>
+    </body></html>`
+  );
+
+  const goodOut = path.join(root, 'good-craft-out');
+  await exec(process.execPath, [cli, '--audit-craft', '--target', goodDir, '--profile', 'task-tool', '--strict', '--out', goodOut], { timeout: 45000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'craft-audit.json'), 'utf8'));
+  assert.equal(goodRep.craftPass, true);
+  assert.ok(goodRep.rCraft >= 85, `expected rCraft >= 85, got ${goodRep.rCraft}`);
+  assert.equal(goodRep.redesignBrief.hypotheses.length, 0);
+});
+
+test('audit-interaction verifies hover IxD, modal Escape/focus-trap/restore, edge states, and mobile 44px ergonomics', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v08-ix-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const badDir = path.join(root, 'bad-ix');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><style>
+      body { margin:0; font-family:sans-serif; }
+      .wide-box { width:520px; height:40px; background:#eee; }
+      button { background:#111; color:#fff; border:0; height:28px; padding:2px 8px; outline:none; }
+      .modal { display:none; position:fixed; inset:20% 25%; background:#fff; border:1px solid #000; padding:16px; }
+      .modal.open { display:block; }
+    </style></head><body>
+      <div class="toolbar">
+        <button id="openBtn" data-open-dialog="dlg">열기</button>
+        <button id="b2">보조1</button>
+        <button id="b3">보조2</button>
+        <button id="b4">보조3</button>
+      </div>
+      <div class="wide-box">520px overflow block</div>
+      <div class="modal" id="dlg" role="dialog">
+        <input id="in1" placeholder="값 입력" />
+        <button id="saveBtn">저장</button>
+      </div>
+      <script>
+        document.getElementById('openBtn').addEventListener('click', () => {
+          document.getElementById('dlg').classList.add('open');
+          document.getElementById('in1').focus();
+        });
+      </script>
+    </body></html>`
+  );
+
+  const badOut = path.join(root, 'bad-ix-out');
+  await exec(process.execPath, [cli, '--audit-interaction', '--target', badDir, '--profile', 'task-tool', '--out', badOut], { timeout: 60000 });
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'interaction-audit.json'), 'utf8'));
+  assert.equal(badRep.interactionPass, false);
+  assert.equal(badRep.redesignBrief.hypotheses.length, 2);
+  const badCodes = badRep.violations.map((v) => v.code);
+  assert.ok(badCodes.includes('IXD_ZERO_HOVER_AFFORDANCE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('A11Y_KEYBOARD_FOCUS_BROKEN'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('A11Y_MODAL_NO_ESCAPE_CLOSE'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('STATE_ZERO_EDGE_STATES'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('MOBILE_HORIZONTAL_OVERFLOW'), `got ${badCodes}`);
+  assert.ok(badCodes.includes('MOBILE_TOUCH_TARGET_LT_44'), `got ${badCodes}`);
+
+  const goodDir = path.join(root, 'good-ix');
+  fs.mkdirSync(goodDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><style>
+      :root { --bg:#fff; --ink:#111; --accent:#2454dc; }
+      * { box-sizing:border-box; }
+      body { margin:0; padding:16px 16px 84px; background:var(--bg); color:var(--ink); font-family:"Segoe UI", sans-serif; }
+      main { max-width:960px; margin:0 auto; }
+      .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+      button, a.nav-item { min-height:44px; min-width:44px; padding:10px 16px; border:1px solid #d1d5db; background:#fff; color:#111; border-radius:8px; cursor:pointer; transition:background-color 150ms ease, color 150ms ease, border-color 150ms ease; text-decoration:none; display:inline-flex; align-items:center; }
+      button:hover, a.nav-item:hover { background:#f3f4f6; border-color:#111; }
+      button.pri { background:var(--accent); color:#fff; border-color:var(--accent); }
+      button.pri:hover { background:#1d4ed8; }
+      button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+      [role="dialog"] { display:none; position:fixed; inset:15% 20%; background:#fff; border:1px solid #111; padding:20px; z-index:20; }
+      [role="dialog"].open { display:block; }
+      .state-panel { margin-top:16px; padding:16px; border:1px solid #e5e7eb; }
+      .mobile-tabbar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e5e7eb; display:flex; justify-content:space-around; padding:8px 12px; }
+    </style></head><body>
+      <main>
+        <h1>자산 원장 워크스페이스</h1>
+        <div class="row">
+          <button type="button" id="openModalBtn" class="pri" data-open-dialog="addDialog">거래 기록 추가</button>
+          <button type="button" id="filterAll">전체 보기</button>
+          <span class="delta positive">+3.2% 상승</span>
+        </div>
+        <section id="statePanel" class="state-panel" data-state="default">정상 보유 종목 5건이 표시됩니다.</section>
+        <div role="status" aria-live="polite" id="liveToast">준비 완료</div>
+      </main>
+      <nav class="mobile-tabbar" data-mobile-dock>
+        <a href="#a" class="nav-item">개요</a>
+        <a href="#b" class="nav-item">자산</a>
+      </nav>
+      <div id="addDialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+        <h2 id="dlgTitle">새 거래 기록</h2>
+        <input id="dlgInput" type="text" placeholder="종목명" />
+        <div class="row">
+          <button type="button" id="dlgSave" class="pri">저장 완료</button>
+          <button type="button" id="dlgClose">닫기</button>
+        </div>
+      </div>
+      <script>
+        const openBtn = document.getElementById('openModalBtn');
+        const dlg = document.getElementById('addDialog');
+        const dlgInput = document.getElementById('dlgInput');
+        const dlgClose = document.getElementById('dlgClose');
+        function closeDialog() {
+          dlg.classList.remove('open');
+          openBtn.focus();
+        }
+        openBtn.addEventListener('click', () => {
+          dlg.classList.add('open');
+          dlgInput.focus();
+        });
+        dlgClose.addEventListener('click', closeDialog);
+        dlg.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeDialog();
+            return;
+          }
+          if (e.key === 'Tab') {
+            const items = Array.from(dlg.querySelectorAll('input, button'));
+            const idx = items.indexOf(document.activeElement);
+            e.preventDefault();
+            const next = e.shiftKey ? (idx <= 0 ? items.length - 1 : idx - 1) : ((idx + 1) % items.length);
+            items[next].focus();
+          }
+        });
+        window.__designflowSetState = (st) => {
+          const panel = document.getElementById('statePanel');
+          panel.setAttribute('data-state', st);
+          if (st === 'empty') panel.innerHTML = '<div class="empty-state">등록된 거래가 없습니다. <button type="button">첫 거래 추가</button></div>';
+          else if (st === 'loading') panel.innerHTML = '<div class="loading-state skeleton" aria-busy="true">거래 내역을 불러오는 중입니다...</div>';
+          else if (st === 'error') panel.innerHTML = '<div class="error-state" role="alert">연결에 실패했습니다. <button type="button">다시 시도</button></div>';
+          else panel.textContent = '정상 보유 종목 5건이 표시됩니다.';
+        };
+      </script>
+    </body></html>`
+  );
+
+  const goodOut = path.join(root, 'good-ix-out');
+  await exec(process.execPath, [cli, '--audit-interaction', '--target', goodDir, '--profile', 'task-tool', '--strict', '--out', goodOut], { timeout: 60000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'interaction-audit.json'), 'utf8'));
+  assert.equal(goodRep.interactionPass, true);
+  assert.ok(goodRep.rInteraction >= 85, `expected rInteraction >= 85, got ${goodRep.rInteraction}`);
+  assert.equal(goodRep.a11y.dialogAudit.opened, true);
+  assert.equal(goodRep.a11y.dialogAudit.focusEscapedDialog, false);
+  assert.equal(goodRep.a11y.dialogAudit.escapeClosedDialog, true);
+  assert.equal(goodRep.a11y.dialogAudit.focusRestoredToTrigger, true);
+  assert.equal(goodRep.stateDesign.capturedStates.length, 3);
+  assert.ok(fs.existsSync(path.join(goodOut, 'state-empty.png')));
+  assert.ok(fs.existsSync(path.join(goodOut, 'state-loading.png')));
+  assert.ok(fs.existsSync(path.join(goodOut, 'state-error.png')));
+});

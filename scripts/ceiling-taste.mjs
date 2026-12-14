@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.7.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.8.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
  * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Logical Storyboard
- * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
- *   --ux-blueprint     Partition task-tool features L1->L2->L3 [--mode greenfield|brownfield]
- *   --story-blueprint  Compile & validate narrative-funnel 1-claim beats, plumb lines, batons & motionContract
- *   --audit-ux         CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
- *   --harvest          Harvest real S-tier references onto a Recognition Board
- *   --decompile        Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
- *   --decompile-motion Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
- *   --keyframe-board   Score visual keyframes against blueprint + emit 10% ruler & plumb grids
- *   --optical-diff     Compare live HTML render vs target keyframe (2x2 Ghost + Heatmap + Over-framing)
- *   --audit-scroll     Seam-targeted scroll, cross-section plumb-line, anti-PPT & motionContract lock gate
- *   --floor-gate       Run OpenGestalt CDP engineering floor gates (ignoring R_pixel)
- *   --install-skill    Install SKILL.md + scripts cleanly (Windows-safe copyDirSafeSync)
+ * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate + Full-Spectrum Craft & IxD Gates:
+ *   --ux-blueprint       Partition task-tool features L1->L2->L3 [--mode greenfield|brownfield]
+ *   --story-blueprint    Compile & validate narrative-funnel 1-claim beats, plumb lines, batons & motionContract
+ *   --audit-ux           CDP cognitive-load audit & 100% design-lock [--baseline <orig>]
+ *   --audit-craft        CDP typography/CJK/writing/iconography & design-token audit
+ *   --audit-interaction  CDP hover IxD, modal Trap/Esc/Restore, edge states & mobile 44px audit
+ *   --harvest            Harvest real S-tier references onto a Recognition Board
+ *   --decompile          Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
+ *   --decompile-motion   Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
+ *   --keyframe-board     Score visual keyframes against blueprint + emit 10% ruler & plumb grids
+ *   --optical-diff       Compare live HTML render vs target keyframe (2x2 Ghost + Heatmap + Over-framing)
+ *   --audit-scroll       Seam-targeted scroll, cross-section plumb-line, anti-PPT & motionContract lock gate
+ *   --floor-gate         Run OpenGestalt CDP engineering floor gates (ignoring R_pixel)
+ *   --install-skill      Install SKILL.md + scripts cleanly (Windows-safe copyDirSafeSync)
  */
 
 import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -25,6 +27,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { runAuditCraft } from './lib/craft-audit.mjs';
+import { buildRedesignBrief } from './lib/hypotheses.mjs';
+import { runAuditInteraction } from './lib/interaction-audit.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -4173,6 +4178,9 @@ async function cmdAuditUx() {
   </body></html>`;
   runChromeScreenshotFromHtml(sheetHtml, sheetPath, { width: 1560, height: 1020, virtualTimeMs: 1800 });
 
+  const targetLabel = path.basename(path.resolve(targetArg));
+  const redesignBrief = buildRedesignBrief({ auditType: 'ux', targetLabel, profile, violations });
+
   const report = {
     schemaVersion: 'designflow-ux-audit-v1',
     target: targetArg,
@@ -4187,6 +4195,7 @@ async function cmdAuditUx() {
     },
     violations,
     criticalViolations,
+    redesignBrief,
     paths: {
       desktopPng,
       mobilePng,
@@ -4201,6 +4210,46 @@ async function cmdAuditUx() {
   if (strict && !uxPass) {
     process.exit(1);
   }
+}
+
+async function cmdAuditCraft() {
+  const targetArg = getFlag('--target');
+  if (!targetArg) throw new Error('Usage: --audit-craft --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--out <dir>] [--strict]');
+  const profile = getFlag('--profile', 'task-tool');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'craft-audit')));
+  return await runAuditCraft({
+    targetArg,
+    profile,
+    strict,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdAuditInteraction() {
+  const targetArg = getFlag('--target');
+  if (!targetArg) throw new Error('Usage: --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--out <dir>] [--strict]');
+  const profile = getFlag('--profile', 'task-tool');
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'interaction-audit')));
+  return await runAuditInteraction({
+    targetArg,
+    profile,
+    strict,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
 }
 
 function cmdInstallSkill() {
@@ -4249,14 +4298,18 @@ function cmdInstallSkill() {
     else if (hasFlag('--decompile')) await cmdDecompile();
     else if (hasFlag('--floor-gate')) await cmdFloorGate();
     else if (hasFlag('--audit-ux')) await cmdAuditUx();
+    else if (hasFlag('--audit-craft')) await cmdAuditCraft();
+    else if (hasFlag('--audit-interaction')) await cmdAuditInteraction();
     else if (hasFlag('--ux-blueprint')) await cmdUxBlueprint();
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.7.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.8.0 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--idle-loop forbid|ticker-only|ambient] [--motion-choreography <csv>] [--blueprint <blueprint.json>] [--motion-blueprint <motion-blueprint.json>] [--allow-multi-pin] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
+  node ceiling-taste.mjs --audit-craft --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
+  node ceiling-taste.mjs --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source minimal|godly|mixed] [--urls <csv>] [--local <dir>] [--count 8] --out <dir>
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>

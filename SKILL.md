@@ -3,9 +3,9 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.7.0 (UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Visual-First Ceiling × CDP Floor)
+# DesignFlow / Ceiling-Taste v0.8.0 (UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Craft & IxD Gates × CDP Floor)
 
-**Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX first (`--ux-blueprint` for `task-tool` / `brownfield` OR `--story-blueprint` for `narrative-funnel` greenfield), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-scroll --strict` (Seam, Plumb-Line & Anti-PPT gate), and `--floor-gate --strict`.
+**Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX first (`--ux-blueprint` for `task-tool` / `brownfield` OR `--story-blueprint` for `narrative-funnel` greenfield), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-scroll --strict` (Seam, Plumb-Line & Anti-PPT gate), and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
 ## Mode Selection Gate (Before Stage 0)
 - **Mode A — Greenfield (`--mode greenfield`, New Website / App from Scratch):**
@@ -89,8 +89,24 @@ node scripts/ceiling-taste.mjs --audit-ux \
   --profile task-tool --strict \
   --out .ceiling/stage4-ux
 ```
-Must pass: `uxPass === true`, `rUxClarity >= 85`, `criticalViolations.length === 0`, and when `--baseline` is passed, `designPreservation.designLockPass === true` (zero `DESIGN_DRIFT_*` violations on background/text colors, primary font, `:root` CSS tokens, or new inline `style=""` under strict CSP).
-2. Run OpenGestalt's deterministic Chrome CDP checks (deliberately ignoring `R_pixel` so calm art & dark cinema are never penalized; pass `--story-blueprint` and `--scroll-audit` so quiet `idleLoopPolicy=forbid` editorial pages are scored on scroll craft rather than forced into fake idle animations):
+Must pass: `uxPass === true`, `rUxClarity >= 85`, `criticalViolations.length === 0`, and when `--baseline` is passed, `designPreservation.designLockPass === true` (zero `DESIGN_DRIFT_*` violations on background/text colors, primary font, `:root` CSS tokens, or new inline `style=""` under strict CSP). Outputs include ANMOK-style Top-2 `redesignBrief`.
+2. **Stage 4B — Craft, Typography, UX Writing, Iconography & Token Gate (`--audit-craft --strict`):**
+   Verify font discipline (`<= 3`), Korean `word-break: keep-all`, prose measure (`<= 62ch`), line-height (`>= 1.35`), `tabular-nums`, concrete non-vague CTA labels, zero placeholder leaks (`Lorem`/`TODO`), consistent SVG `stroke-width`, labeled icon buttons, `:root` token adoption, and 4px spacing rhythm:
+```bash
+node scripts/ceiling-taste.mjs --audit-craft \
+  --target . --profile task-tool --strict \
+  --out .ceiling/stage4-craft
+```
+Must pass: `craftPass === true`, `rCraft >= 85`, `criticalViolations.length === 0`.
+3. **Stage 4C — Live Interaction, State Matrix, Mobile Ergonomics & Deep A11y Gate (`--audit-interaction --strict`):**
+   Verify real CDP hover affordance, `<= 600ms` non-layout transitions, `<main>` landmark, live `Tab` focus rings, non-color-only status badges, dialog/drawer focus containment + `Escape` dismissal + trigger focus restore, edge-state hooks (`empty` / `loading` / `error` / `aria-live`, capturing `state-*.png` when `window.__designflowSetState` exists), and `390×844` mobile ergonomics (`>= 44×44px` touch targets, crowding, thumb reach):
+```bash
+node scripts/ceiling-taste.mjs --audit-interaction \
+  --target . --profile task-tool --strict \
+  --out .ceiling/stage4-interaction
+```
+Must pass: `interactionPass === true`, `rInteraction >= 85`, `criticalViolations.length === 0`.
+4. Run OpenGestalt's deterministic Chrome CDP checks (deliberately ignoring `R_pixel` so calm art & dark cinema are never penalized; pass `--story-blueprint` and `--scroll-audit` so quiet `idleLoopPolicy=forbid` editorial pages are scored on scroll craft rather than forced into fake idle animations):
 ```bash
 node scripts/ceiling-taste.mjs --floor-gate \
   --target-dir . --out .ceiling/stage4-floor \
