@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.8.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.8.1 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
  * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Logical Storyboard
  * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate + Full-Spectrum Craft & IxD Gates:
@@ -4304,7 +4304,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.8.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.8.1 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--idle-loop forbid|ticker-only|ambient] [--motion-choreography <csv>] [--blueprint <blueprint.json>] [--motion-blueprint <motion-blueprint.json>] [--allow-multi-pin] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>

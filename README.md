@@ -1,4 +1,4 @@
-# DesignFlow — UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Craft & IxD Gates × Floor × Ceiling (`v0.8.0`)
+# DesignFlow — UX Cognitive Budget × Logical Storyboard × Live Motion DNA × Craft & IxD Gates × Floor × Ceiling (`v0.8.1`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
@@ -28,7 +28,7 @@ D:\DesignFlow\
 │   └── vendor/
 │       └── opengestalt-floor/                 # 외부 경로 의존성 없이 내장된 CDP Floor 백엔드
 ├── tests/
-│   └── ceiling-taste.test.mjs                 # 20개 자동 단위·통합 테스트
+│   └── ceiling-taste.test.mjs                 # 21개 자동 단위·통합 테스트
 ├── docs/
 │   └── ARCHITECTURE_AND_PHILOSOPHY.md         # 제1원칙 설계 철학 및 분석 문서
 └── ceiling-poc/                               # MOTE—4 브랜드 랜딩 PoC (UI 하네스 실증)
@@ -86,4 +86,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ce
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — UX/Story Blueprint · Motion Contract Lock · Live Motion Decompiler · Craft(타이포/라이팅/아이콘/토큰) · Interaction(상태/IxD/모바일/A11y) · Brownfield 보존 게이트 포함 총 20개 테스트)
+(`tests/ceiling-taste.test.mjs` — UX/Story Blueprint · Motion Contract Lock · Live Motion Decompiler · Craft(타이포/라이팅/아이콘/토큰) · Interaction(상태/IxD/모바일/A11y) · Brownfield 보존 게이트 포함 총 21개 테스트)

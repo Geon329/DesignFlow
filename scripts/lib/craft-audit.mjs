@@ -131,18 +131,26 @@ export async function runAuditCraft({
 
         // 3. Art Direction & Iconography
         const strokeWidths = [];
+        const uiStrokeWidths = [];
+        const opticalRatios = [];
         const unlabeledIconButtons = [];
         document.querySelectorAll('svg').forEach((svg) => {
           if (!isVisible(svg)) return;
           const r = svg.getBoundingClientRect();
           if (r.width < 10 || r.width > 48 || r.height < 10 || r.height > 48) return;
+          const vbW = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || r.width;
+          const scale = r.width / Math.max(1, vbW);
+          const maxDim = Math.max(r.width, r.height);
           const els = [svg, ...Array.from(svg.querySelectorAll('path,line,circle,rect,polyline,polygon'))];
           for (const node of els) {
             const cs = getComputedStyle(node);
             const sw = parseFloat(node.getAttribute('stroke-width') || cs.strokeWidth);
             const strokeVal = node.getAttribute('stroke') || cs.stroke;
             if (strokeVal && strokeVal !== 'none' && Number.isFinite(sw) && sw > 0) {
-              strokeWidths.push(Number(sw.toFixed(2)));
+              const renderedSw = Number((sw * scale).toFixed(2));
+              strokeWidths.push(renderedSw);
+              if (maxDim >= 16 && maxDim <= 24) uiStrokeWidths.push(renderedSw);
+              opticalRatios.push(Number((renderedSw / Math.max(1, maxDim)).toFixed(4)));
             }
           }
         });
@@ -163,6 +171,12 @@ export async function runAuditCraft({
         const rootVars = new Set();
         let varUsageCount = 0;
         let hardcodedColorCount = 0;
+        let fluidSpacingRuleCount = 0;
+        const FLUID_SPACE_RE = /(?:padding(?:-(?:top|right|bottom|left))?|(?:row-|column-)?gap)\\s*:[^;]*(?:clamp\\(|[\\d.]+(?:vw|vh|vmin|vmax|cqw|%)|var\\(--plumb)/gi;
+        const rawStyleText = Array.from(document.querySelectorAll('style')).map((s) => s.textContent || '').join('\\n');
+        const rawFluidMatches = rawStyleText.match(FLUID_SPACE_RE);
+        if (rawFluidMatches) fluidSpacingRuleCount += rawFluidMatches.length;
+
         const classifyTokens = { colorTokens: 0, spaceTokens: 0, typeTokens: 0, radiusTokens: 0 };
         const walkRules = (rules) => {
           if (!rules) return;
@@ -180,6 +194,8 @@ export async function runAuditCraft({
                 if (vars) varUsageCount += vars.length;
                 const hexes = cssText.match(/#[0-9a-f]{3,8}\\b|rgba?\\([^)]+\\)|hsla?\\([^)]+\\)/gi);
                 if (hexes) hardcodedColorCount += hexes.length;
+                const cssomFluid = cssText.match(FLUID_SPACE_RE);
+                if (cssomFluid) fluidSpacingRuleCount += cssomFluid.length;
               }
             } else if (rule.cssRules) {
               try { walkRules(rule.cssRules); } catch {}
@@ -234,6 +250,11 @@ export async function runAuditCraft({
             strokeWidthMin: strokeWidths.length ? Math.min(...strokeWidths) : null,
             strokeWidthMax: strokeWidths.length ? Math.max(...strokeWidths) : null,
             strokeSamples: strokeWidths.length,
+            uiStrokeMin: uiStrokeWidths.length ? Math.min(...uiStrokeWidths) : null,
+            uiStrokeMax: uiStrokeWidths.length ? Math.max(...uiStrokeWidths) : null,
+            uiStrokeSamples: uiStrokeWidths.length,
+            opticalRatioMin: opticalRatios.length ? Math.min(...opticalRatios) : null,
+            opticalRatioMax: opticalRatios.length ? Math.max(...opticalRatios) : null,
             unlabeledIconButtons,
           },
           designSystem: {
@@ -244,6 +265,8 @@ export async function runAuditCraft({
             tokenAdoptionPct,
             spacingSamplesCount: spacingSamples.length,
             offGridSpacingRatio,
+            fluidSpacingRuleCount,
+            fluidSpacingExempt: fluidSpacingRuleCount >= 2,
           },
         };
       })()`);
@@ -298,8 +321,23 @@ export async function runAuditCraft({
     addViolation('WRITING_DEAD_END_STATE_COPY', 8, `${w.deadEndStateCopyCount} empty/error block(s) lack descriptive copy & recovery CTA`, false);
   }
 
-  if (ic.strokeSamples >= 3 && ic.strokeWidthMax !== null && ic.strokeWidthMin !== null && ic.strokeWidthMax - ic.strokeWidthMin >= 1.25) {
-    addViolation('ICON_STROKE_INCONSISTENCY', 10, `Icon stroke-width spans ${ic.strokeWidthMin}px..${ic.strokeWidthMax}px`, false);
+  const hasUiStrokeMismatch =
+    ic.uiStrokeSamples >= 3 && ic.uiStrokeMax !== null && ic.uiStrokeMin !== null && ic.uiStrokeMax - ic.uiStrokeMin >= 1.15;
+  const hasOpticalRatioMismatch =
+    ic.uiStrokeSamples < 3 &&
+    ic.strokeSamples >= 3 &&
+    ic.opticalRatioMax !== null &&
+    ic.opticalRatioMin !== null &&
+    ic.opticalRatioMax / Math.max(0.01, ic.opticalRatioMin) >= 2.2;
+  if (hasUiStrokeMismatch || hasOpticalRatioMismatch) {
+    addViolation(
+      'ICON_STROKE_INCONSISTENCY',
+      10,
+      hasUiStrokeMismatch
+        ? `UI icon stroke-width spans ${ic.uiStrokeMin}px..${ic.uiStrokeMax}px`
+        : `Optical icon stroke ratio spans ${ic.opticalRatioMin}..${ic.opticalRatioMax}`,
+      false
+    );
   }
   if (ic.unlabeledIconButtons.length > 0) {
     addViolation('ICON_UNLABELED_BUTTON', 15, `${ic.unlabeledIconButtons.length} icon-only button(s) missing accessible label (${ic.unlabeledIconButtons.slice(0, 3).join(', ')})`, true);
@@ -308,7 +346,7 @@ export async function runAuditCraft({
   if (ds.rootVarCount === 0 && ds.hardcodedColorCount >= 8) {
     addViolation('SYSTEM_ZERO_DESIGN_TOKENS', 15, `0 :root CSS tokens vs ${ds.hardcodedColorCount} hardcoded color literals`, ds.hardcodedColorCount >= 10);
   }
-  if (ds.spacingSamplesCount >= 8 && ds.offGridSpacingRatio > 0.45) {
+  if (!ds.fluidSpacingExempt && ds.spacingSamplesCount >= 8 && ds.offGridSpacingRatio > 0.45) {
     addViolation('SYSTEM_CHAOTIC_SPACING', 8, `offGridSpacingRatio=${ds.offGridSpacingRatio} (${ds.spacingSamplesCount} samples break 4px rhythm)`, false);
   }
 
@@ -353,7 +391,7 @@ export async function runAuditCraft({
     .task { font-size:12px; color:#93C5FD; border-top:1px solid #1E293B; padding-top:6px; }
   </style></head><body>
     <div class="hdr">
-      <div><div style="font-size:12px;color:#9CA3AF;">DESIGNFLOW v0.8.0 · CDP CRAFT, TYPOGRAPHY, WRITING & TOKEN AUDIT (${escapeHtml(profile)})</div><div style="font-size:15px;font-weight:600;margin-top:3px;">${escapeHtml(targetLabel)}</div></div>
+      <div><div style="font-size:12px;color:#9CA3AF;">DESIGNFLOW v0.8.1 · CDP CRAFT, TYPOGRAPHY, WRITING & TOKEN AUDIT (${escapeHtml(profile)})</div><div style="font-size:15px;font-weight:600;margin-top:3px;">${escapeHtml(targetLabel)}</div></div>
       <div class="score">craftPass=${craftPass} · R_craft=${rCraft}/100</div>
     </div>
     <div class="metrics">

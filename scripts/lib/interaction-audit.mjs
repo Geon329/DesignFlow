@@ -4,6 +4,55 @@ import { buildRedesignBrief } from './hypotheses.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function collectLocalBundleSource(targetArg) {
+  if (/^https?:\/\//i.test(targetArg)) return '';
+  let abs;
+  try {
+    abs = path.resolve(targetArg);
+    if (!fs.existsSync(abs)) return '';
+  } catch {
+    return '';
+  }
+  const rootDir = fs.statSync(abs).isDirectory() ? abs : path.dirname(abs);
+  const files = [];
+  const walk = (dir, depth) => {
+    if (depth > 2 || files.length >= 24) return;
+    let ents = [];
+    try {
+      ents = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of ents) {
+      if (files.length >= 24) break;
+      if (ent.name === 'node_modules' || ent.name === '.git' || ent.name === '.ceiling' || ent.name === 'fonts') continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full, depth + 1);
+      } else if (ent.isFile() && /\.(html?|js|mjs|css)$/i.test(ent.name)) {
+        try {
+          const st = fs.statSync(full);
+          if (st.size <= 450 * 1024) files.push(full);
+        } catch {}
+      }
+    }
+  };
+  walk(rootDir, 0);
+  files.sort((a, b) => a.split(path.sep).length - b.split(path.sep).length);
+
+  let totalBytes = 0;
+  const chunks = [];
+  for (const f of files.slice(0, 18)) {
+    try {
+      const txt = fs.readFileSync(f, 'utf8');
+      totalBytes += txt.length;
+      if (totalBytes > 1400 * 1024) break;
+      chunks.push(txt);
+    } catch {}
+  }
+  return chunks.join('\n');
+}
+
 /**
  * DesignFlow v0.8.0 — Live Interaction, State Design, Mobile Ergonomics & Deep A11y Gate (--audit-interaction)
  */
@@ -22,6 +71,8 @@ export async function runAuditInteraction({
   ensureDir(outDir);
   const desktopPng = path.join(outDir, 'desktop-interaction.png');
   const mobilePng = path.join(outDir, 'mobile-ergonomics.png');
+  const localBundleSource = collectLocalBundleSource(targetArg);
+  const isRemoteTarget = /^https?:\/\//i.test(targetArg);
 
   const ixResult = await withStaticServer(targetArg, async (entryUrl) => {
     return await withCdpPage(entryUrl, async ({ send, evalJs, capturePng }) => {
@@ -31,7 +82,7 @@ export async function runAuditInteraction({
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none' });
       await sleep(80);
 
-      const initialScan = await evalJs(`(() => {
+      const initialScan = await evalJs(`(async () => {
         const isVisible = (el) => {
           if (!el) return false;
           if (el.closest('[hidden], dialog:not([open]), details:not([open]) > :not(summary)')) return false;
@@ -126,19 +177,21 @@ export async function runAuditInteraction({
           };
         }
 
-        // State matrix static & runtime capability discovery
+        // State matrix DOM & script capability discovery
         const inlineScripts = Array.from(document.scripts || []).map((s) => s.textContent || '').join('\\n');
+        let remoteScripts = '';
+        if (${isRemoteTarget ? 'true' : 'false'}) {
+          const srcs = Array.from(document.scripts || [])
+            .map((s) => s.src)
+            .filter((u) => u && u.startsWith(location.origin))
+            .slice(0, 6);
+          const texts = await Promise.all(srcs.map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => '')));
+          remoteScripts = texts.join('\\n');
+        }
         const fullHtml = document.documentElement.outerHTML || '';
-        const combinedSource = inlineScripts + '\\n' + fullHtml;
-        const hasEmptyHook =
-          Boolean(document.querySelector('[data-state="empty"], .empty-state, [data-empty]')) ||
-          /(emptyState|empty-state|데이터가\\s*없|항목이\\s*없|no\\s+results|zero\\s+state)/i.test(combinedSource);
-        const hasLoadingHook =
-          Boolean(document.querySelector('[data-state="loading"], .loading-state, .skeleton, [aria-busy]')) ||
-          /(skeleton|loading-state|aria-busy|불러오는\\s*중|로딩)/i.test(combinedSource);
-        const hasErrorHook =
-          Boolean(document.querySelector('[data-state="error"], .error-state, [role="alert"]')) ||
-          /(error-state|errorState|재시도|오류가\\s*발생|retry)/i.test(combinedSource);
+        const hasEmptyDom = Boolean(document.querySelector('[data-state="empty"], .empty-state, .empty-card, .empty, [data-empty]'));
+        const hasLoadingDom = Boolean(document.querySelector('[data-state="loading"], .loading-state, .skeleton, [aria-busy="true"]'));
+        const hasErrorDom = Boolean(document.querySelector('[data-state="error"], .error-state, [role="alert"]'));
         const hasFeedbackLiveRegion = Boolean(document.querySelector('[aria-live], [role="status"], [role="alert"], .toast, [data-undo], #notif'));
         const hasStateSetter = typeof window.__designflowSetState === 'function';
 
@@ -149,15 +202,28 @@ export async function runAuditInteraction({
           colorOnlyStatusCount,
           hasDialogContainer,
           triggerRect,
+          inlineAndRemoteSource: inlineScripts + '\\n' + remoteScripts + '\\n' + fullHtml,
           stateHooks: {
-            empty: hasEmptyHook,
-            loading: hasLoadingHook,
-            error: hasErrorHook,
+            empty: hasEmptyDom,
+            loading: hasLoadingDom,
+            error: hasErrorDom,
             feedbackLiveRegion: hasFeedbackLiveRegion,
             hasRuntimeSetter: hasStateSetter,
           },
         };
       })()`);
+
+      const combinedSource = [localBundleSource, initialScan.inlineAndRemoteSource].filter(Boolean).join('\n');
+      initialScan.stateHooks.empty =
+        initialScan.stateHooks.empty ||
+        /(emptyState|empty-state|empty-card|class=["'][^"']*\bempty\b|데이터가\s*없|항목이\s*없|내역이\s*없|품목이\s*없|계좌가\s*없|기록이\s*없|결과가\s*없|자료가\s*아직\s*없|no\s+results|zero\s+state)/i.test(combinedSource);
+      initialScan.stateHooks.loading =
+        initialScan.stateHooks.loading ||
+        /(class=["'][^"']*\bskeleton\b|loading-state|aria-busy=["']true["']|불러오는\s*중|동기화\s*중|조회\s*중)/i.test(combinedSource);
+      initialScan.stateHooks.error =
+        initialScan.stateHooks.error ||
+        /(error-state|errorState|role=["']alert["']|다시\s*시도|다시\s*불러오기|재시도|불러오지\s*못했|오류가\s*발생)/i.test(combinedSource);
+      delete initialScan.inlineAndRemoteSource;
 
       // 2. Real CDP Hover Affordance Probe
       let hoverRespondedCount = 0;
@@ -480,7 +546,9 @@ export async function runAuditInteraction({
     .views { display:grid; grid-template-columns:1.55fr 0.65fr; gap:14px; margin-bottom:12px; }
     .states-row { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-bottom:12px; }
     .shot { background:#141821; border:1px solid #262C38; border-radius:8px; padding:9px; }
-    .shot img { width:100%; height:auto; display:block; border-radius:4px; background:#fff; }
+    .shot img { width:100%; height:auto; display:block; border-radius:4px; background:#0B0E14; }
+    .views .shot img { max-height:440px; object-fit:contain; }
+    .states-row .shot img { max-height:210px; object-fit:contain; }
     .cap { margin-top:5px; font-size:11px; color:#9CA3AF; font-family:Consolas, monospace; }
     .bottom { display:grid; grid-template-columns:1.1fr 0.9fr; gap:14px; align-items:start; }
     .vlist { display:flex; flex-direction:column; gap:7px; }
@@ -496,7 +564,7 @@ export async function runAuditInteraction({
     .task { font-size:12px; color:#93C5FD; border-top:1px solid #1E293B; padding-top:6px; }
   </style></head><body>
     <div class="hdr">
-      <div><div style="font-size:12px;color:#9CA3AF;">DESIGNFLOW v0.8.0 · CDP INTERACTION, STATE MATRIX, MOBILE ERGONOMICS & DEEP A11Y AUDIT (${escapeHtml(profile)})</div><div style="font-size:15px;font-weight:600;margin-top:3px;">${escapeHtml(targetLabel)}</div></div>
+      <div><div style="font-size:12px;color:#9CA3AF;">DESIGNFLOW v0.8.1 · CDP INTERACTION, STATE MATRIX, MOBILE ERGONOMICS & DEEP A11Y AUDIT (${escapeHtml(profile)})</div><div style="font-size:15px;font-weight:600;margin-top:3px;">${escapeHtml(targetLabel)}</div></div>
       <div class="score">interactionPass=${interactionPass} · R_ix=${rInteraction}/100</div>
     </div>
     <div class="metrics">
@@ -521,7 +589,7 @@ export async function runAuditInteraction({
       </div>
     </div>
   </body></html>`;
-  runChromeScreenshotFromHtml(sheetHtml, sheetPath, { width: 1560, height: stateDesign.capturedStates.length ? 1280 : 1040, virtualTimeMs: 1800 });
+  runChromeScreenshotFromHtml(sheetHtml, sheetPath, { width: 1560, height: stateDesign.capturedStates.length ? 1240 : 1020, virtualTimeMs: 1800 });
 
   const report = {
     schemaVersion: 'designflow-interaction-audit-v1',

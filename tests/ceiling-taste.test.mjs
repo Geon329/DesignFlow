@@ -1178,3 +1178,93 @@ test('audit-interaction verifies hover IxD, modal Escape/focus-trap/restore, edg
   assert.ok(fs.existsSync(path.join(goodOut, 'state-loading.png')));
   assert.ok(fs.existsSync(path.join(goodOut, 'state-error.png')));
 });
+
+test('v0.8.1 calibration: fluid clamp spacing + optical size-matched SVG strokes + external CSP JS state hooks', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v081-cal-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  // 1. Fluid narrative-funnel editorial page: clamp()/vw/% Plumb-Line spacing + 36px hero arrow (3.4) & 14px micro arrows (1.35)
+  const fluidDir = path.join(root, 'fluid-editorial');
+  fs.mkdirSync(fluidDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(fluidDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      :root { --bg:#ffffff; --ink:#0c0d0c; --accent:#e84a1b; --plumb-l:2.06%; --plumb-r:2.06%; }
+      body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI",sans-serif; font-size:16px; line-height:1.55; }
+      header { padding: clamp(20px, 1.79vw, 34px) var(--plumb-r) clamp(24px, 3.3vw, 56px) var(--plumb-l); }
+      section { padding: clamp(44px, 5.96vw, 96px) var(--plumb-r) clamp(32px, 2.5vw, 46px) var(--plumb-l); }
+      main { padding: clamp(32px, 4vw, 64px) var(--plumb-l); }
+      h1 { font-size:48px; margin:0 0 20px; }
+      p { max-width:52ch; }
+      .cta { display:inline-flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; }
+    </style></head><body>
+      <header><a href="#main" class="cta">Reserve Batch 01 <svg width="36" height="28" viewBox="0 0 36 28" fill="none"><path d="M2 14H32M21 3L32 14L21 25" stroke="currentColor" stroke-width="3.4" /></svg></a></header>
+      <main id="main">
+        <section>
+          <h1>Three seconds of wild rain and wind</h1>
+          <p>Fluid plumb-line cadence keeps optical alignment across viewport widths while display and micro arrows scale proportionally.</p>
+          <a href="#s1" class="cta">Beat 1 <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" /></svg></a>
+          <a href="#s2" class="cta">Beat 2 <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" /></svg></a>
+          <a href="#s3" class="cta">Beat 3 <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M1 6H12M8 2L12 6L8 10" stroke="currentColor" stroke-width="1.35" /></svg></a>
+        </section>
+      </main>
+    </body></html>`
+  );
+
+  const fluidOut = path.join(root, 'fluid-out');
+  await exec(process.execPath, [cli, '--audit-craft', '--target', fluidDir, '--profile', 'narrative-funnel', '--strict', '--out', fluidOut], { timeout: 45000 });
+  const fluidRep = JSON.parse(fs.readFileSync(path.join(fluidOut, 'craft-audit.json'), 'utf8'));
+  assert.equal(fluidRep.craftPass, true);
+  assert.equal(fluidRep.rCraft, 100);
+  assert.equal(fluidRep.designSystem.fluidSpacingExempt, true);
+
+  // 2. Strict-CSP external JS task-tool page: state hooks live ONLY inside external bundle.js
+  const extDir = path.join(root, 'external-csp');
+  fs.mkdirSync(extDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(extDir, 'app.css'),
+    `:root { --bg:#fff; --ink:#111; --accent:#2454dc; }
+     body { margin:0; padding:16px 16px 84px; background:var(--bg); color:var(--ink); font-family:sans-serif; }
+     main { max-width:960px; margin:0 auto; }
+     button { min-height:44px; min-width:44px; padding:10px 16px; border:1px solid #d1d5db; background:#fff; color:#111; transition:background-color 150ms ease; }
+     button:hover { background:#f3f4f6; }
+     button.pri { background:var(--accent); color:#fff; border-color:var(--accent); }
+     button.pri:hover { background:#1d4ed8; }
+     button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+     .mobile-tabbar { position:fixed; left:0; right:0; bottom:0; padding:8px; display:flex; gap:8px; }`
+  );
+  fs.writeFileSync(
+    path.join(extDir, 'bundle.js'),
+    `function renderStates() {
+       return {
+         loadingHtml: '<div class="skeleton" aria-busy="true">불러오는 중</div>',
+         emptyHtml: '<div class="empty-card">데이터가 없습니다</div>',
+         errorHtml: '<div role="alert">불러오지 못했습니다 <button type="button">다시 시도</button></div>',
+       };
+     }
+     window.__renderStates = renderStates;`
+  );
+  fs.writeFileSync(
+    path.join(extDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" />
+      <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <link rel="stylesheet" href="app.css" />
+    </head><body>
+      <main>
+        <h1>외부 번들 CSP 테스트</h1>
+        <button type="button" class="pri">거래 저장</button>
+        <button type="button">새로고침</button>
+        <div role="status" aria-live="polite">준비됨</div>
+      </main>
+      <nav class="mobile-tabbar" data-mobile-dock><button type="button">개요</button><button type="button">설정</button></nav>
+      <script src="bundle.js"></script>
+    </body></html>`
+  );
+
+  const extOut = path.join(root, 'external-out');
+  await exec(process.execPath, [cli, '--audit-interaction', '--target', extDir, '--profile', 'task-tool', '--strict', '--out', extOut], { timeout: 60000 });
+  const extRep = JSON.parse(fs.readFileSync(path.join(extOut, 'interaction-audit.json'), 'utf8'));
+  assert.equal(extRep.interactionPass, true);
+  assert.equal(extRep.coveredEdgeStates.length, 3, `expected 3 edge states, got ${extRep.coveredEdgeStates.join(',')}`);
+});
