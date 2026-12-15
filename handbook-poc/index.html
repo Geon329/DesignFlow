@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ko" data-genre="technical-manual">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SYSTEMS MANUAL — 개발자 시스템 원리 핸드북</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>body { word-break: keep-all; }</style>
+</head>
+<body>
+  <main>
+    <!-- BEAT 1: CENTERED 80REM BOOK MASTHEAD + ASYMMETRIC EXPLODED HARDWARE/STACK CANVAS -->
+    <section id="hero" class="beat" aria-labelledby="heroHeading">
+      <header class="hero-masthead plumb-grid">
+        <div class="col-span-12">
+          <h1 id="heroHeading" class="hero-title">SYSTEMS MANUAL</h1>
+        </div>
+        <div class="col-3">
+          <p class="hero-tagline">
+            소프트웨어를 설계하고 만드는 개발자를 위한 원리 핸드북.<br />
+            브라우저·런타임·네트워크의 동작을 전개 도해로 탐구합니다.
+          </p>
+        </div>
+      </header>
+
+      <div class="plumb-grid">
+        <!-- Left narrative rail stacking FIG_002 (Curved Glass) & FIG_003 (Occluded Gaussian Dome) cleanly beside tall FIG_001 -->
+        <div class="col-1">
+          <p class="prose prose-dropcap">
+            브라우저 주소창에 URL을 입력하고 엔터를 누른 찰나, 단 하나의 HTTP 요청이 어떻게 암호화되고 서버를 거쳐 화면의 픽셀로 그려질까요?
+          </p>
+
+          <figure class="figure-stage">
+            <svg
+              id="fig002CurvedGlassSvg"
+              class="diagram-svg"
+              viewBox="0 0 396 248"
+              role="img"
+              aria-label="FIG_002: 곡면 유리와 정전 용량 전극 격자 단면 도해"
+            ></svg>
+          </figure>
+
+          <p class="prose">
+            투명 전극 격자가 접촉면의 미세한 전계 교란을 감지해 x·y 좌표로 환산하듯, 운영체제와 네트워크 스택도 물리 신호를 정교한 추상 계층으로 번역합니다.
+          </p>
+
+          <p class="prose">
+            화면의 블러 필터 역시 모든 인접 픽셀에 커널 행렬 가중치를 곱해 계산합니다.
+          </p>
+
+          <figure class="figure-stage">
+            <svg
+              id="gaussianMeshSvg"
+              class="diagram-svg"
+              viewBox="0 0 396 330"
+              role="img"
+              aria-label="FIG_003: 은선 제거 가우시안 3D 커널 곡면 및 3단 투영 매트릭스"
+            ></svg>
+          </figure>
+
+          <p class="prose">
+            가장 널리 쓰이는 가우시안 분포 커널은 중심부 가중치가 가장 높고 가장자리로 갈수록 완만히 감쇠해, 연산 비용을 아끼면서도 자연스러운 경계를 만듭니다.
+          </p>
+        </div>
+
+        <!-- Right 2-column tall canvas: Scroll-scrubbed 6-Part Mechanical Explosion (FIG_001) -->
+        <div class="col-span-23">
+          <figure class="figure-stage is-hero-stage">
+            <svg
+              id="fig001CartridgeSvg"
+              class="diagram-svg"
+              viewBox="0 0 840 960"
+              role="img"
+              aria-label="FIG_001: 스크롤에 연동해 6개 부품으로 분해되는 QUIC·TLS 카트리지 기계식 전개 도해"
+            ></svg>
+            <figcaption class="diagram-caption-bar">
+              <div class="inline-link-group" role="group" aria-label="전개 아키텍처 부품 선택">
+                <button type="button" class="inline-ctrl-btn" data-stack-btn="shell" aria-pressed="true">01 SHELL</button>
+                <button type="button" class="inline-ctrl-btn" data-stack-btn="linerTop" aria-pressed="false">02 LINER</button>
+                <button type="button" class="inline-ctrl-btn" data-stack-btn="platter" aria-pressed="false">03 QUIC DISC</button>
+                <button type="button" class="inline-ctrl-btn" data-stack-btn="shutter" aria-pressed="false">04 SHUTTER</button>
+                <button type="button" class="inline-ctrl-btn" data-stack-btn="chassis" aria-pressed="false">05 CHASSIS</button>
+              </div>
+              <span id="explosionReadout" class="fig-index">FIG_001 · EXPLODE 0%</span>
+            </figcaption>
+            <p id="heroStackNote" class="caption-prose" aria-live="polite">
+              [Scroll Exploded View] 스크롤을 내리면 닫혀 있던 카트리지가 6개 내부 계층(쉘·완충 라이너·QUIC 플래터·TLS 셔터·하부 섀시)으로 분해됩니다.
+            </p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- BEAT 2: THREE-COLUMN VECTOR & RASTER MAGAZINE SPREAD -->
+    <section id="vector-raster-spread" class="beat" aria-labelledby="pipelineHeading">
+      <div class="plumb-grid">
+        <div class="col-1">
+          <p class="prose">
+            벡터 그래픽의 제어 핸들을 당길 때 실제로 움직이는 것은 화면에 그릴 3차 베지어 곡선의 접선 비율입니다.
+          </p>
+          <figure class="figure-stage">
+            <svg
+              id="bezierSvg"
+              class="diagram-svg"
+              viewBox="0 0 396 256"
+              role="img"
+              aria-label="FIG_004: 드 카스텔조 3차 베지어 곡선 분할 시뮬레이션"
+            ></svg>
+            <figcaption class="diagram-caption-bar">
+              <div class="inline-link-group" role="group" aria-label="베지어 곡선 t 매개변수 선택">
+                <button type="button" class="inline-ctrl-btn" data-t="0.25" aria-pressed="false">t = 0.25</button>
+                <button type="button" class="inline-ctrl-btn" data-t="0.50" aria-pressed="false">t = 0.50</button>
+                <button type="button" class="inline-ctrl-btn" data-t="0.76" aria-pressed="true">t = 0.76</button>
+              </div>
+              <span class="fig-index">FIG_004</span>
+            </figcaption>
+          </figure>
+          <p class="prose">
+            곡선은 픽셀 좌표 대신 수학적 방정식을 보관하므로 몇 배로 확대해도 글리프와 도형의 윤곽이 무너지지 않습니다.
+          </p>
+        </div>
+
+        <div class="col-2">
+          <figure class="figure-stage">
+            <svg
+              id="aaRasterSvg"
+              class="diagram-svg"
+              viewBox="0 0 396 286"
+              role="img"
+              aria-label="FIG_005: Aa 벡터 윤곽선과 서브픽셀 안티에일리어싱 래스터 격자"
+            ></svg>
+          </figure>
+          <p class="prose">
+            하지만 디스플레이는 사각 픽셀 격자로 이루어져 있습니다. 브라우저는 이산 격자 위에서 커버리지와 안티에일리어싱 농도를 계산해 매끄러운 직선과 곡선을 재현합니다.
+          </p>
+        </div>
+
+        <div class="col-3">
+          <p class="prose prose-lead">
+            추상화 아래의 원리가 궁금했다면, 이 핸드북은 바로 당신을 위한 책입니다.
+          </p>
+          <p class="prose">
+            오늘날의 도구는 복잡한 세부 사항을 깊이 감춰두지만, 레이아웃·페인트·컴포지터의 실제 기어를 이해하면 병목의 원인이 단번에 읽힙니다.
+          </p>
+          <p class="prose">
+            컴퓨터공학 이론서가 아니라, 수많은 단면 도해가 직관을 대신 일깨워 주는 실전 원리 안내서입니다.
+          </p>
+
+          <h2 id="pipelineHeading" class="toc-ch-title">RENDERING PIPELINE</h2>
+          <div class="inline-link-group" role="group" aria-label="렌더링 단계 설명 전환">
+            <button type="button" class="inline-ctrl-btn" data-pipe="dom" aria-pressed="false">DOM</button>
+            <button type="button" class="inline-ctrl-btn" data-pipe="layout" aria-pressed="false">LAYOUT</button>
+            <button type="button" class="inline-ctrl-btn" data-pipe="paint" aria-pressed="false">PAINT</button>
+            <button type="button" class="inline-ctrl-btn" data-pipe="gpu" aria-pressed="true">COMPOSITE</button>
+          </div>
+          <p id="pipelineNote" class="caption-prose" aria-live="polite">
+            [GPU Composite] 이미 래스터화된 타일 텍스처를 GPU가 직접 이동·투명도 합성해 메인 스레드 부하를 건너뜁니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="perf-dot-band" aria-hidden="true">
+        <div class="perf-dot-strip"></div>
+        <span class="perf-dot-title">SYSTEMS MANUAL</span>
+        <div class="perf-dot-strip"></div>
+      </div>
+    </section>
+
+    <!-- BEAT 3: DISTINCT-SILHOUETTE RUNTIME & GPU CUTAWAY -->
+    <section id="runtime-cutaway" class="beat" aria-labelledby="runtimeHeading">
+      <div class="plumb-grid">
+        <div class="col-1">
+          <h2 id="runtimeHeading" class="toc-ch-title">RUNTIME &amp; EVENT LOOP</h2>
+          <p class="prose">
+            자바스크립트 코드는 단 하나의 콜 스택에서 순차 실행되지만, 네트워크 응답과 타이머가 스레드를 멈추지 않는 이유는 비동기 호스트 큐의 협업 때문입니다.
+          </p>
+          <p class="prose">
+            동기 프레임이 완전히 비워지면 런타임은 다음 화면을 그리기 직전 마이크로태스크 큐를 끝까지 비워 Promise 후속 작업을 우선 처리합니다.
+          </p>
+          <div class="diagram-caption-bar">
+            <button type="button" id="tickStepBtn" class="inline-ctrl-btn" aria-pressed="false">STEP NEXT TICK [ → ]</button>
+            <span id="tickCounterMono" class="fig-index">TICK 01 / 04</span>
+          </div>
+          <p id="runtimeTickNote" class="caption-prose" aria-live="polite">
+            [Viewport Frustum] 최상단 프레임이 DOM/CSSOM과 합성된 뷰포트 영역을 투사합니다.
+          </p>
+        </div>
+
+        <div class="col-span-23">
+          <figure class="figure-stage">
+            <svg
+              id="runtimeCutawaySvg"
+              class="diagram-svg"
+              viewBox="0 0 840 600"
+              role="img"
+              aria-label="FIG_006: 스크롤 연동 4단 이형 실루엣(뷰포트 프러스텀·맞물림 기어·래스터 타일·원통형 프레임버퍼) 런타임 절개도"
+            ></svg>
+            <figcaption class="diagram-caption-bar">
+              <span class="fig-index">FIG_006 · V8 &amp; GPU EXECUTION CUTAWAY</span>
+              <span class="fig-index">[ SCROLL OR CLICK TO INSPECT ]</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- BEAT 4: TABLE OF CONTENTS -->
+    <section id="table-of-contents" class="beat" aria-labelledby="tocHeading">
+      <div class="toc-header-bar">
+        <div class="toc-heading-wrap">
+          <span class="toc-version">V1.0</span>
+          <h2 id="tocHeading" class="toc-heading-title">Table of Contents.</h2>
+        </div>
+        <div class="toc-header-rule" aria-hidden="true"></div>
+        <span class="toc-progress">PROGRESS · 42.6K WORDS</span>
+      </div>
+
+      <div class="plumb-grid">
+        <div class="col-1">
+          <div class="toc-group">
+            <h3 class="toc-ch-title">1. PIXELS AND DISPLAY</h3>
+            <button type="button" class="toc-item-btn" data-chapter="1">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">화면이 픽셀을 그리는 법</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.4K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="1">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">DOM과 CSSOM 트리 구축</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.9K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="1">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">레이아웃과 리플로우 비용</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.1K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="1">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">GPU 컴포지터 레이어</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.8K WORDS</span>
+            </button>
+          </div>
+
+          <div class="toc-group">
+            <h3 class="toc-ch-title">2. FONTS AND VECTORS</h3>
+            <button type="button" class="toc-item-btn" data-chapter="2">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">베지어 스플라인 수학</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.7K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="2">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">힌팅과 글리프 래스터화</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.1K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="2">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">서브픽셀 안티에일리어싱</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.4K WORDS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="col-2">
+          <div class="toc-group">
+            <h3 class="toc-ch-title">3. RUNTIME AND MEMORY</h3>
+            <button type="button" class="toc-item-btn" data-chapter="3">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">콜 스택 실행 프레임 해부</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.0K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="3">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">마이크로태스크와 매크로태스크</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.3K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="3">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">세대별 가비지 컬렉션</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.6K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="3">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">히든 클래스와 인라인 캐시</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.1K WORDS</span>
+            </button>
+          </div>
+
+          <div class="toc-group">
+            <h3 class="toc-ch-title">4. NETWORK AND QUIC</h3>
+            <button type="button" class="toc-item-btn" data-chapter="4">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">DNS 조회와 TCP 핸드셰이크</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.8K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="4">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">TLS 1.3 1-RTT 암호화</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.3K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="4">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">QUIC 멀티플렉싱 스트림</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.4K WORDS</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="col-3">
+          <div class="toc-group">
+            <h3 class="toc-ch-title">5. STORAGE AND INDEXES</h3>
+            <button type="button" class="toc-item-btn" data-chapter="5">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">B-Tree와 페이지 분할</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.7K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="5">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">WAL 선행 기록 로그</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.1K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="5">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">LZ77과 엔트로피 압축</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">1.9K WORDS</span>
+            </button>
+          </div>
+
+          <div class="toc-group">
+            <h3 class="toc-ch-title">6. DISTRIBUTED SYSTEMS</h3>
+            <button type="button" class="toc-item-btn" data-chapter="6">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">논리 시계와 램포트 타임스탬프</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.2K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="6">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">Raft 합의와 리더 선출</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.9K WORDS</span>
+            </button>
+            <button type="button" class="toc-item-btn" data-chapter="6">
+              <span class="toc-bullet">•</span>
+              <span class="toc-item-name">복제와 읽기 쿼럼 일관성</span>
+              <span class="toc-item-dots"></span>
+              <span class="toc-item-words">2.4K WORDS</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="stateBanner" class="state-banner" role="status" aria-live="polite" hidden></div>
+
+      <footer class="toc-footer-row plumb-grid">
+        <div class="col-span-12">
+          <button type="button" id="readChapterOneBtn" class="manual-btn">제1장 무료 읽기 시작</button>
+        </div>
+        <div class="col-3">
+          <p class="colophon-text">SYSTEMS MANUAL · REFERENCE EDITION V1.0</p>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="chapterDialog" class="manual-dialog" aria-labelledby="dlgChapterTitle">
+    <div class="dlg-header">
+      <div>
+        <div id="dlgChapterKicker" class="dlg-kicker">1. PIXELS AND DISPLAY</div>
+        <h2 id="dlgChapterTitle" class="dlg-title">화면이 픽셀을 그리는 법</h2>
+      </div>
+      <button type="button" id="dlgCloseBtn" class="manual-btn is-secondary">닫기</button>
+    </div>
+    <p id="dlgChapterBody" class="prose">
+      브라우저는 네트워크로부터 수신한 HTML 바이트 스트림을 토큰화해 DOM 트리를 세우고, CSSOM과 결합해 렌더 트리를 구성합니다. 이후 기하 좌표를 계산하는 레이아웃 단계를 거쳐 페인트 명령 목록을 만든 뒤, GPU 컴포지터가 타일 텍스처를 60~120Hz 주사율에 맞춰 화면에 합성합니다.
+    </p>
+    <div class="dlg-footer">
+      <span id="dlgChapterMeta" class="colophon-text">ESTIMATED READING TIME · 9 MIN (2.4K WORDS)</span>
+      <button type="button" id="dlgNextChapterBtn" class="manual-btn">다음 장 요약 보기</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

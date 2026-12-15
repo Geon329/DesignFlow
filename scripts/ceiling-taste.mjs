@@ -4946,7 +4946,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.10.2 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.10.3 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>

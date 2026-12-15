@@ -3,7 +3,7 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.10.0 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
+# DesignFlow / Ceiling-Taste v0.10.3 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
 
 **Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
@@ -41,22 +41,22 @@ node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#245
 ```
 
 ## Stage 0 — Diverse Live Gallery Harvest & Interactive Visual Reference Picker (`--harvest` + `--pick-refs`)
-1. Harvest diverse live references across 4 genres (`curated.design` + `godly.website` + `saaslandingpage.com` + `minimal.gallery` via `--source diverse`), emitting `recognition-board.png` + interactive `picker.html`:
+1. Harvest 16 diverse live references across 6 curated galleries (`dark.design` + `httpster.net` + `curated.design` + `deadsimplesites.com` + `saaslandingpage.com` + `minimal.gallery` via `--source diverse`), resolving direct `liveUrl`s (`실제 사이트 ↗` vs `갤러리 소개 ↗`), emitting `recognition-board.png` + interactive `picker.html`:
    ```bash
-   node scripts/ceiling-taste.mjs --harvest --source diverse --count 12 --out .ceiling/stage0-harvest
+   node scripts/ceiling-taste.mjs --harvest --source diverse --count 16 --out .ceiling/stage0-harvest
    ```
-   *(Supports `--source diverse|minimal|godly|curated|saas|mixed`, `--query <text>`, `--urls <u1,u2>`, `--local <dir>`, or `--serve --port 4174`.)*
+   *(Supports `--source diverse|dark|httpster|deadsimple|minimal|godly|curated|saas|mixed`, `--query <text>`, `--urls <u1,u2>`, `--local <dir>`, or `--serve --port 4174`.)*
 2. For below-the-fold scroll cadence on local/permitted HTML comps or live captures, slice multi-beat scroll progression:
    ```bash
    node scripts/ceiling-taste.mjs --harvest-scroll --html ./index.html --slices 4 --size 1440x810 --out .ceiling/stage0-scroll
    ```
-3. Launch the interactive visual picker in the browser (`http://127.0.0.1:4174/`) so the human inspects large zoomable cards, compares pairs side-by-side, visits live URLs, clicks **`공간 구도` / `색감·무드` / `피할 패턴`**, and saves `.ceiling/stage0-harvest/selection.json` directly (only use `ask_question` as fallback if the browser UI is unavailable):
+3. Launch the interactive visual picker in the browser (`http://127.0.0.1:4174/`) so the human inspects large zoomable cards, loads extra batches (`+ 다른 시안 더 불러오기` via `POST /api/more`), visits live URLs, clicks **`공간 구도` / `색감·무드` / `피할 패턴`**, and saves `.ceiling/stage0-harvest/selection.json` directly (only use `ask_question` as fallback if the browser UI is unavailable):
    ```bash
    node scripts/ceiling-taste.mjs --pick-refs --harvest-dir .ceiling/stage0-harvest --port 4174 --wait
    ```
 
 ## Stage 1 — Spatial, Live Motion DNA & Mood C Decompilation (`--decompile` + `--decompile-motion`)
-Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quadrantMass`, `focalAnchorBox`, `quietZones`, and `visualKeyframePromptBlock`) AND, when a live reference URL or local HTML exists, run live Chrome CDP scroll probing (`--decompile-motion --url <url>` or `--decompile --live-url <url>`) to lock the reference's true temporal physics (`scrollArchetype`: `fixed-chrome-center-reel` | `sticky-aperture-showcase` | `editorial-parallax-flow` | `static-editorial-flow`, `fixedChrome`, `topTicker`, and `recommendedIdleLoopPolicy`) before compiling `--story-blueprint --motion-blueprint <motion-blueprint.json>`. Record shared vertical plumb lines (e.g., header columns snapped directly to hero split seams and below-the-fold columns).
+Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quadrantMass`, `focalAnchorBox`, `quietZones`, and `visualKeyframePromptBlock`) AND, when a live reference URL or local HTML exists, run live Chrome CDP scroll & `1920×1080` wide-container probing (`--decompile-motion --url <url>` or `--decompile --live-url <url>`) to lock the reference's true container geometry (`containerLayout`: `centered-max-width` vs `full-bleed`) and temporal physics (`scrollArchetype`: `fixed-chrome-center-reel` | `sticky-aperture-showcase` | `scroll-scrubbed-diagram-flow` | `editorial-parallax-flow` | `static-editorial-flow`, `svgDiagramMotion`, `fixedChrome`, `topTicker`, and `recommendedIdleLoopPolicy`) before compiling `--story-blueprint --motion-blueprint <motion-blueprint.json>`. Record shared vertical plumb lines (e.g., header columns snapped directly to hero split seams and below-the-fold columns).
 
 ## Stage 2 — Multi-Beat Visual-First Storyboard (`S1` Hero + `S2..S4` via `--keyframe-board`)
 1. Using `blueprint.json`'s `visualKeyframePromptBlock`, generate complete `16:9` Visual Keyframe Comps for **above the fold (`S1`) AND every below-the-fold scroll beat (`S2`, `S3`, `S4`)** — integrating typography, photography, negative space, and bespoke non-slider controls.
@@ -78,10 +78,10 @@ Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quad
      --target <approvedSectionKeyframeImg> --html ./index.html \
      --section "#field-notes" --out .ceiling/stage3-diff-s2 --size 1440x810
    ```
-3. Inspect `optical-diff-sheet.png` and iterate until `overFraming.borderedBoxes === 0`, `overFraming.rawRangeSliders === 0`, and proportions lock cleanly across every scroll beat.
+3. Inspect `optical-diff-sheet.png` (including fine-detail edge-density retention `detailDensity`) and iterate until `overFraming.borderedBoxes === 0`, `overFraming.rawRangeSliders === 0`, `detailLossPenalty === 0`, and proportions lock cleanly across every scroll beat.
 
 ## Stage 3.5 — Temporal Scroll, Seam Plumb-Line & Anti-PPT Gate (`--audit-scroll --strict`)
-Verify web-native scroll physics (wheel lerp, fluid section flow, inner-aperture GPU parallax, masked baseline unveil), multi-zoom resilience (`2160×1400` + `1024×580`), **section seam continuity (`seam-filmstrip.png`, zero dead seam voids, cross-section Plumb-Line baton alignment)**, and **Anti-PPT enforcement** (no mandatory `scroll-snap-type`, no multi-section pin traps, no 3+ consecutive uniform `100vh` slide boxes):
+Verify web-native scroll physics (wheel lerp, fluid section flow, inner-aperture GPU parallax, `svgScrollScrubCount` SVG diagram scrubbing, external CSS `prefers-reduced-motion` support), multi-zoom resilience (`2160×1400` + `1024×580`), **section seam continuity (`seam-filmstrip.png`, zero dead seam voids, cross-section Plumb-Line baton alignment)**, and **Anti-PPT enforcement** (no mandatory `scroll-snap-type`, no multi-section pin traps, no 3+ consecutive uniform `100vh` slide boxes):
 ```bash
 node scripts/ceiling-taste.mjs --audit-scroll \
   --html ./index.html --steps 7 --size 1440x810 \
@@ -136,6 +136,7 @@ Must pass: `systemPass === true`, `rSystem >= 85`, `criticalViolations.length ==
 ```bash
 node scripts/ceiling-taste.mjs --floor-gate \
   --target-dir . --out .ceiling/stage4-floor \
+  [--genre auto|general|technical-manual] \
   [--story-blueprint .ceiling/stage0-story/story-blueprint.json] \
   [--scroll-audit .ceiling/stage4-scroll-motion/scroll-audit.json] \
   [--motion] --strict
