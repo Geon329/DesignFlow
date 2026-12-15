@@ -1593,3 +1593,155 @@ test('v0.10.0 diverse gallery parsers, picker.html generation, and interactive -
   assert.equal(savedSelection.note, '1번 구도, 2번 색감');
   assert.match(savedSelection.nextCommand, /--decompile --space-ref/);
 });
+
+test('v0.10.1 6-gallery diverse parsers, liveUrl extraction, showcase filtering, and /api/more load-more', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v0101-picker-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const {
+    cleanLiveUrl,
+    extractLiveUrlFromMinimalDetailHtml,
+    extractLiveUrlFromSaasDetailHtml,
+    inferLiveUrlFromFilename,
+    isShowcaseOrDirectoryCandidate,
+    parseDarkDesignHtml,
+    parseDeadSimpleSitesHtml,
+    parseHttpsterHtml,
+    serveReferencePicker,
+  } = await import(new URL('../scripts/lib/ref-picker.mjs', import.meta.url).href);
+
+  // 1. parseDarkDesignHtml skips sponsors and cleans URL + supports offset
+  const darkHtml = String.raw`{"id":"sp","title":"Billow Sponsor","url":"https://billow.so/?via=dark","slug":"billow","screenshot_url":"https://cdn.test/sponsor-1.jpg"},
+    {"id":"d1","title":"Basement","url":"https://basement.studio/?ref=dark.design","slug":"basement-1","screenshot_url":"https://cdn.test/auto-1.webp"},
+    {"id":"d2","title":"Railway","url":"https://railway.com/?utm_source=dark","slug":"railway-2","screenshot_url":"https://cdn.test/auto-2.webp"}`;
+  const darkAll = parseDarkDesignHtml(darkHtml, 8);
+  assert.equal(darkAll.length, 2);
+  assert.equal(darkAll[0].title, 'Basement');
+  assert.equal(darkAll[0].liveUrl, 'https://basement.studio/');
+  assert.equal(darkAll[0].gallery, 'dark.design');
+  const darkOffset = parseDarkDesignHtml(darkHtml, 1, { offset: 1 });
+  assert.equal(darkOffset.length, 1);
+  assert.equal(darkOffset[0].title, 'Railway');
+
+  // 2. parseHttpsterHtml strips ?ref=httpster.net and drops footer.design
+  const httpsterHtml = `
+    <article class="Preview"><figure><img src="/assets/media/ze/footer.design-01-ZE.webp"/></figure>
+      <div class="Preview__meta"><a class="Preview__title" href="/website/footer-design/">Footer Design</a>
+      <a class="Preview__ext" href="https://footer.design/?ref=httpster.net">Visit</a></div></article>
+    <article class="Preview"><figure><img src="/assets/media/zd/makingsoftware.com-01-Zd.webp"/></figure>
+      <div class="Preview__meta"><a class="Preview__title" href="/website/makingsoftware/">Making Software</a>
+      <a class="Preview__ext" href="https://www.makingsoftware.com/?ref=httpster.net">Visit</a></div></article>`;
+  const httpItems = parseHttpsterHtml(httpsterHtml, 8);
+  assert.equal(httpItems.length, 1);
+  assert.equal(httpItems[0].title, 'Making Software');
+  assert.equal(httpItems[0].liveUrl, 'https://www.makingsoftware.com/');
+  assert.equal(httpItems[0].imageUrl, 'https://httpster.net/assets/media/zd/makingsoftware.com-01-Zd.webp');
+
+  // 3. parseDeadSimpleSitesHtml strips ?ref=deadsimplesites and supports offset
+  const dssHtml = `
+    <a href="https://muirmcneil.com/?ref=deadsimplesites"><img src="https://pub.r2.dev/1.jpg"/><h3>MuirMcNeil</h3></a>
+    <a href="https://pavelmacek.me/?ref=deadsimplesites"><img src="https://pub.r2.dev/2.jpg"/><h3>Pavel Macek</h3></a>`;
+  const dssItems = parseDeadSimpleSitesHtml(dssHtml, 1, { offset: 1 });
+  assert.equal(dssItems.length, 1);
+  assert.equal(dssItems[0].title, 'Pavel Macek');
+  assert.equal(dssItems[0].liveUrl, 'https://pavelmacek.me/');
+  assert.equal(dssItems[0].gallery, 'deadsimplesites.com');
+
+  // 4. inferLiveUrlFromFilename + cleanLiveUrl + detail extractors + showcase filter
+  assert.equal(inferLiveUrlFromFilename('https://minimal.gallery/wp-content/uploads/2026/12/candelaoffice.com_.jpg'), 'https://candelaoffice.com/');
+  assert.equal(inferLiveUrlFromFilename('https://minimal.gallery/wp-content/uploads/2026/12/blond.cc.jpg'), 'https://blond.cc/');
+  assert.equal(inferLiveUrlFromFilename('https://cdn.test/www.clusia.com_.png?width=1200'), 'https://www.clusia.com/');
+  assert.equal(inferLiveUrlFromFilename('https://saaslandingpage.com/wp-content/uploads/2025/12/mobbin.png'), null);
+  assert.equal(cleanLiveUrl('https://minimal.gallery/candela-office/'), null);
+
+  assert.equal(
+    extractLiveUrlFromMinimalDetailHtml('<a href="https://minimal.gallery/">Back</a><a href="https://candelaoffice.com/?ref=minimal.gallery">Visit</a>'),
+    'https://candelaoffice.com/'
+  );
+  assert.equal(
+    extractLiveUrlFromSaasDetailHtml('<a href="https://saasinterface.com/?utm_source=slp">Ad</a><a href="https://corridoradvisors.com/">Visit</a>'),
+    'https://corridoradvisors.com/'
+  );
+
+  assert.equal(isShowcaseOrDirectoryCandidate({ title: 'Mobbin', liveUrl: 'https://mobbin.com/' }), true);
+  assert.equal(isShowcaseOrDirectoryCandidate({ title: 'Footer.design', liveUrl: 'https://footer.design/' }), true);
+  assert.equal(isShowcaseOrDirectoryCandidate({ title: 'Billow Sponsor', liveUrl: 'https://billow.so/' }), true);
+  assert.equal(isShowcaseOrDirectoryCandidate({ title: 'Corridor', liveUrl: 'https://corridoradvisors.com/' }), false);
+  assert.equal(isShowcaseOrDirectoryCandidate({ title: 'Basement', liveUrl: 'https://basement.studio/' }), false);
+
+  // 5. serveReferencePicker POST /api/more & honest UI labels (실제 사이트 ↗ vs 갤러리 소개 ↗)
+  const harvestDir = path.join(root, 'harvest');
+  const refsDir = path.join(harvestDir, 'refs');
+  fs.mkdirSync(refsDir, { recursive: true });
+  writePng(path.join(refsDir, 'ref_01.png'), 120, 80, () => [20, 20, 20, 255]);
+  writePng(path.join(refsDir, 'ref_02.png'), 120, 80, () => [240, 240, 240, 255]);
+  const extraImg = path.join(refsDir, 'ref_03.png');
+  writePng(extraImg, 120, 80, () => [30, 120, 220, 255]);
+
+  fs.writeFileSync(
+    path.join(harvestDir, 'harvest.json'),
+    JSON.stringify({
+      schemaVersion: 'ceiling-harvest-v1',
+      domain: 'product',
+      source: 'diverse',
+      count: 2,
+      items: [
+        {
+          index: 1,
+          id: 'ref_01',
+          title: 'Basement',
+          gallery: 'dark.design',
+          sourceUrl: 'https://www.dark.design/',
+          liveUrl: 'https://basement.studio/',
+          localPath: path.join(refsDir, 'ref_01.png'),
+        },
+        {
+          index: 2,
+          id: 'ref_02',
+          title: 'Curated Gallery Only',
+          gallery: 'curated.design',
+          sourceUrl: 'https://www.curated.design/sites/s/1/',
+          localPath: path.join(refsDir, 'ref_02.png'),
+        },
+      ],
+    }, null, 2)
+  );
+
+  const srv = await serveReferencePicker({
+    harvestDir,
+    port: 0,
+    wait: false,
+    onLoadMore: async () => [
+      {
+        index: 3,
+        id: 'ref_03',
+        title: 'Making Software',
+        gallery: 'httpster.net',
+        sourceUrl: 'https://httpster.net/website/makingsoftware/',
+        liveUrl: 'https://www.makingsoftware.com/',
+        localPath: extraImg,
+      },
+    ],
+  });
+  t.after(() => { try { srv.server.closeAllConnections?.(); srv.server.close(); } catch {} });
+
+  const pickerHtml = await (await fetch(srv.url)).text();
+  assert.match(pickerHtml, /실제 사이트 ↗/);
+  assert.match(pickerHtml, /갤러리 소개 ↗/);
+  assert.match(pickerHtml, /다른 시안 더 불러오기/);
+
+  const moreRes = await fetch(`${srv.url}api/more`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ count: 8 }),
+  });
+  assert.equal(moreRes.status, 200);
+  const moreJson = await moreRes.json();
+  assert.equal(moreJson.ok, true);
+  assert.equal(moreJson.added.length, 1);
+  assert.equal(moreJson.harvest.items.length, 3);
+
+  const persisted = JSON.parse(fs.readFileSync(path.join(harvestDir, 'harvest.json'), 'utf8'));
+  assert.equal(persisted.items.length, 3);
+  assert.equal(persisted.items[2].id, 'ref_03');
+});

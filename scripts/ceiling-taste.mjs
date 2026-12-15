@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.10.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.10.1 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
  * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Multi-Step User Flow + 3-Tier Design System
  * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
@@ -13,7 +13,7 @@
  *   --audit-interaction  CDP hover IxD, modal Trap/Esc/Restore, edge states & mobile 44px audit
  *   --audit-flow         CDP multi-step walkthrough, dead-click, Fitts ID, wayfinding & back-restore audit
  *   --audit-system       CDP semantic token, component variant/disabled/danger, proximity & dark-mode parity audit
- *   --harvest            Harvest diverse references across 4 galleries (--source diverse) + emit picker.html
+ *   --harvest            Harvest diverse references across 6 galleries (--source diverse) + emit picker.html
  *   --pick-refs          Serve interactive browser gallery picker -> saves selection.json
  *   --decompile          Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
  *   --decompile-motion   Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
@@ -37,8 +37,17 @@ import { runAuditFlow, runFlowBlueprint } from './lib/flow-audit.mjs';
 import { buildRedesignBrief } from './lib/hypotheses.mjs';
 import { runAuditInteraction } from './lib/interaction-audit.mjs';
 import {
+  cleanLiveUrl,
+  extractLiveUrlFromMinimalDetailHtml,
+  extractLiveUrlFromSaasDetailHtml,
+  inferLiveUrlFromFilename,
   interleaveCandidates,
+  isShowcaseOrDirectoryCandidate,
+  normalizeItemDedupeKeys,
   parseCuratedDesignHtml,
+  parseDarkDesignHtml,
+  parseDeadSimpleSitesHtml,
+  parseHttpsterHtml,
   parseSaasLandingPosts,
   serveReferencePicker,
   writePickerAssets,
@@ -804,9 +813,27 @@ const MINIMAL_GALLERY_TAG_MAP = {
   startup: 60,
 };
 
-async function harvestFromMinimalGallery({ domains, query, count }) {
+async function resolveMissingLiveUrls(items, extractFn, limit) {
+  const targets = items.filter((it) => !it.liveUrl && it.sourceUrl).slice(0, limit);
+  await Promise.allSettled(
+    targets.map(async (it) => {
+      try {
+        const { buffer } = await fetchBuffer(it.sourceUrl, 2, 6000);
+        const found = extractFn(buffer.toString('utf8'));
+        if (found) it.liveUrl = found;
+      } catch {}
+    })
+  );
+  return items;
+}
+
+async function harvestFromMinimalGallery({ domains, query, count, page = 1 }) {
   const tagIds = [...new Set(domains.map((d) => MINIMAL_GALLERY_TAG_MAP[d.toLowerCase()]).filter(Boolean))];
-  const params = new URLSearchParams({ per_page: String(Math.min(20, Math.max(count + 4, 10))), _embed: '1' });
+  const params = new URLSearchParams({
+    per_page: String(Math.min(20, Math.max(count + 4, 10))),
+    page: String(Math.max(1, page)),
+    _embed: '1',
+  });
   if (tagIds.length) params.set('tags', tagIds.join(','));
   if (query) params.set('search', query);
 
@@ -819,20 +846,21 @@ async function harvestFromMinimalGallery({ domains, query, count }) {
     if (!imgUrl) continue;
     const contentHtml = String(p?.content?.rendered || '');
     const outLinks = [...contentHtml.matchAll(/href="(https?:\/\/[^"]+)"/gi)]
-      .map((m) => m[1])
-      .filter((u) => !/minimal\.gallery|instagram\.com|twitter\.com|x\.com/i.test(u));
-    const liveUrl = p?.acf?.website || p?.acf?.url || outLinks[0] || null;
-    mapped.push({
+      .map((m) => cleanLiveUrl(m[1]))
+      .filter(Boolean);
+    const liveUrl = cleanLiveUrl(p?.acf?.website || p?.acf?.url) || outLinks[0] || inferLiveUrlFromFilename(imgUrl);
+    const item = {
       title: decodeHtmlEntities(String(p?.title?.rendered || '').replace(/<[^>]+>/g, '').trim()) || 'Untitled',
       sourceUrl: p.link || 'https://minimal.gallery/',
       ...(liveUrl ? { liveUrl } : {}),
       imageUrl: imgUrl,
       gallery: 'minimal.gallery',
-    });
+    };
+    if (!isShowcaseOrDirectoryCandidate(item)) mapped.push(item);
   }
   // If tag+query returned fewer than count, supplement from general minimal.gallery feed
   if (mapped.length < count && (tagIds.length || query)) {
-    const fbUrl = `https://minimal.gallery/wp-json/wp/v2/posts?per_page=${Math.min(20, count * 2)}&_embed=1`;
+    const fbUrl = `https://minimal.gallery/wp-json/wp/v2/posts?per_page=${Math.min(20, count * 2)}&page=${Math.max(1, page)}&_embed=1`;
     try {
       const { buffer: fbBuf } = await fetchBuffer(fbUrl, 3, 12000);
       const fbPosts = JSON.parse(fbBuf.toString('utf8'));
@@ -841,17 +869,21 @@ async function harvestFromMinimalGallery({ domains, query, count }) {
         const imgUrl = p?._embedded?.['wp:featuredmedia']?.[0]?.source_url;
         if (!imgUrl || seen.has(imgUrl)) continue;
         seen.add(imgUrl);
-        mapped.push({
+        const liveUrl = inferLiveUrlFromFilename(imgUrl);
+        const item = {
           title: decodeHtmlEntities(String(p?.title?.rendered || '').replace(/<[^>]+>/g, '').trim()) || 'Untitled',
           sourceUrl: p.link || 'https://minimal.gallery/',
+          ...(liveUrl ? { liveUrl } : {}),
           imageUrl: imgUrl,
           gallery: 'minimal.gallery',
-        });
-        if (mapped.length >= count) break;
+        };
+        if (!isShowcaseOrDirectoryCandidate(item)) mapped.push(item);
+        if (mapped.length >= count + 2) break;
       }
     } catch {}
   }
-  return mapped.slice(0, count);
+  await resolveMissingLiveUrls(mapped, extractLiveUrlFromMinimalDetailHtml, count + 2);
+  return mapped.filter((c) => !isShowcaseOrDirectoryCandidate(c)).slice(0, count);
 }
 
 async function harvestFromGodly({ count }) {
@@ -862,8 +894,8 @@ async function harvestFromGodly({ count }) {
   const itemRegex = /\{id:"([a-z0-9]+)",slug:"([^"]+)",title:"([^"]+)",format:"([^"]+)"/g;
   let m;
   while ((m = itemRegex.exec(html)) !== null) {
-    const [, id, slug, title] = m;
-    if (seen.has(id)) continue;
+    const [, id, slug, title, fmt] = m;
+    if (fmt === 'tweet' || seen.has(id)) continue;
     seen.add(id);
     results.push({
       title: decodeHtmlEntities(title),
@@ -873,37 +905,170 @@ async function harvestFromGodly({ count }) {
     });
     if (results.length >= count) break;
   }
-  // Fallback regex for CDN posters if dehydrated structure varies
-  if (results.length < count) {
-    const posterRegex = /https:\/\/cdn\.recent\.design\/items\/([a-z0-9]+)\/0\/poster\/\d+\.webp/g;
-    let pm;
-    while ((pm = posterRegex.exec(html)) !== null) {
-      const id = pm[1];
-      if (seen.has(id)) continue;
-      seen.add(id);
-      results.push({
-        title: `Godly Showcase (${id})`,
-        sourceUrl: 'https://godly.website/',
-        imageUrl: `https://cdn.recent.design/items/${id}/0/poster/1200.webp`,
-        gallery: 'godly.website',
-      });
-      if (results.length >= count) break;
-    }
-  }
   return results.slice(0, count);
 }
 
-async function harvestFromCuratedDesign({ count }) {
+async function harvestFromCuratedDesign({ count, offset = 0 }) {
+  const page = offset > 0 ? Math.floor(offset / Math.max(1, count)) + 1 : 1;
+  if (page > 1) {
+    try {
+      const { buffer } = await fetchBuffer(`https://www.curated.design/?page=${page}`, 2, 10000);
+      const parsed = parseCuratedDesignHtml(buffer.toString('utf8'), count);
+      if (parsed.length) return parsed.filter((c) => !isShowcaseOrDirectoryCandidate(c));
+    } catch {}
+  }
   const { buffer } = await fetchBuffer('https://www.curated.design/', 3, 12000);
-  return parseCuratedDesignHtml(buffer.toString('utf8'), count);
+  return parseCuratedDesignHtml(buffer.toString('utf8'), count, { offset }).filter((c) => !isShowcaseOrDirectoryCandidate(c));
 }
 
-async function harvestFromSaasLanding({ count, query }) {
-  const params = new URLSearchParams({ per_page: String(Math.min(20, Math.max(count + 4, 10))), _embed: '1' });
+async function harvestFromSaasLanding({ count, query, page = 1 }) {
+  const params = new URLSearchParams({
+    per_page: String(Math.min(20, Math.max(count + 4, 10))),
+    page: String(Math.max(1, page)),
+    _embed: '1',
+  });
   if (query) params.set('search', query);
   const { buffer } = await fetchBuffer(`https://saaslandingpage.com/wp-json/wp/v2/posts?${params.toString()}`, 3, 12000);
   const posts = JSON.parse(buffer.toString('utf8'));
-  return parseSaasLandingPosts(posts, count);
+  const parsed = parseSaasLandingPosts(posts, count + 4).filter((c) => !isShowcaseOrDirectoryCandidate(c));
+  await resolveMissingLiveUrls(parsed, extractLiveUrlFromSaasDetailHtml, count + 2);
+  return parsed.filter((c) => !isShowcaseOrDirectoryCandidate(c)).slice(0, count);
+}
+
+async function harvestFromDarkDesign({ count, offset = 0 }) {
+  const { buffer } = await fetchBuffer('https://www.dark.design/', 3, 12000);
+  return parseDarkDesignHtml(buffer.toString('utf8'), count, { offset });
+}
+
+async function harvestFromHttpster({ count, offset = 0 }) {
+  const page = offset > 0 ? Math.floor(offset / Math.max(1, count)) + 1 : 1;
+  let parsed = [];
+  if (page > 1) {
+    try {
+      const { buffer } = await fetchBuffer(`https://httpster.net/page/${page}/`, 2, 10000);
+      parsed = parseHttpsterHtml(buffer.toString('utf8'), count);
+    } catch {}
+  }
+  if (!parsed.length) {
+    const { buffer } = await fetchBuffer('https://httpster.net/', 3, 12000);
+    parsed = parseHttpsterHtml(buffer.toString('utf8'), count, { offset });
+  }
+  await Promise.allSettled(
+    parsed.slice(0, count).map(async (it) => {
+      if (!it.sourceUrl) return;
+      try {
+        const slugPart = it.sourceUrl.split('/').filter(Boolean).pop()?.toLowerCase() || '';
+        const hostToken = it.liveUrl ? new URL(it.liveUrl).hostname.replace(/^www\./, '').split('.')[0].toLowerCase() : '';
+        const { buffer } = await fetchBuffer(it.sourceUrl, 2, 5000);
+        const dHtml = buffer.toString('utf8');
+        const imgMatches = [...dHtml.matchAll(/<img[^>]+src="(\/assets\/media\/[^"]+)"/gi)].map((m) => m[1]);
+        const hiRes = imgMatches.find((src) => {
+          const low = src.toLowerCase();
+          return (hostToken && low.includes(hostToken)) || (slugPart && low.includes(slugPart));
+        });
+        if (hiRes) {
+          it.imageUrl = `https://httpster.net${hiRes}`;
+        }
+      } catch {}
+    })
+  );
+  return parsed;
+}
+
+async function harvestFromDeadSimpleSites({ count, offset = 0 }) {
+  const { buffer } = await fetchBuffer('https://deadsimplesites.com/', 3, 12000);
+  return parseDeadSimpleSitesHtml(buffer.toString('utf8'), count, { offset });
+}
+
+async function harvestDiverseBatch({
+  domains,
+  query,
+  source = 'diverse',
+  count = 16,
+  outDir,
+  existingItems = [],
+  batchIndex = 0,
+}) {
+  const refsDir = path.join(outDir, 'refs');
+  ensureDir(refsDir);
+
+  let rawBuckets = [];
+  const perSource = Math.max(4, Math.ceil(count / 3) + 2);
+  const offset = batchIndex * perSource;
+  const page = 1 + batchIndex;
+
+  if (source === 'diverse' || source === 'all') {
+    const settled = await Promise.allSettled([
+      harvestFromDarkDesign({ count: perSource, offset }),
+      harvestFromHttpster({ count: perSource, offset }),
+      harvestFromCuratedDesign({ count: perSource, offset }),
+      harvestFromDeadSimpleSites({ count: perSource, offset }),
+      harvestFromSaasLanding({ count: perSource, query, page }),
+      harvestFromMinimalGallery({ domains, query, count: perSource, page }),
+    ]);
+    rawBuckets = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+  } else if (source === 'dark') {
+    rawBuckets = [await harvestFromDarkDesign({ count: count + 4, offset })];
+  } else if (source === 'httpster') {
+    rawBuckets = [await harvestFromHttpster({ count: count + 4, offset })];
+  } else if (source === 'deadsimple') {
+    rawBuckets = [await harvestFromDeadSimpleSites({ count: count + 4, offset })];
+  } else if (source === 'godly') {
+    rawBuckets = [await harvestFromGodly({ count: count + 4 })];
+  } else if (source === 'curated') {
+    rawBuckets = [await harvestFromCuratedDesign({ count: count + 4, offset })];
+  } else if (source === 'saas') {
+    rawBuckets = [await harvestFromSaasLanding({ count: count + 4, query, page })];
+  } else if (source === 'mixed') {
+    const half = Math.ceil(count / 2) + 2;
+    const settled = await Promise.allSettled([
+      harvestFromDarkDesign({ count: half, offset }),
+      harvestFromHttpster({ count: half, offset }),
+      harvestFromMinimalGallery({ domains, query, count: half, page }),
+    ]);
+    rawBuckets = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+  } else {
+    rawBuckets = [await harvestFromMinimalGallery({ domains, query, count: count + 4, page })];
+  }
+
+  const cleanedBuckets = rawBuckets.map((bucket) =>
+    (Array.isArray(bucket) ? bucket : [])
+      .filter((c) => c && c.imageUrl && !isShowcaseOrDirectoryCandidate(c))
+      .sort((a, b) => (b.liveUrl ? 1 : 0) - (a.liveUrl ? 1 : 0))
+  );
+
+  const excludeKeys = new Set();
+  for (const prev of existingItems) {
+    for (const k of normalizeItemDedupeKeys(prev)) excludeKeys.add(k);
+  }
+
+  const candidates = interleaveCandidates(cleanedBuckets, count + 12, { excludeKeys });
+  const added = [];
+  for (const c of candidates) {
+    if (added.length >= count) break;
+    try {
+      const { buffer, contentType } = await fetchBuffer(c.imageUrl, 3, 12000);
+      if (!buffer || buffer.length < 512) continue;
+      let ext = path.extname(new URL(c.imageUrl).pathname).toLowerCase();
+      if (!/^\.(png|jpe?g|webp)$/.test(ext)) {
+        ext = contentType.includes('webp') ? '.webp' : contentType.includes('png') ? '.png' : '.jpg';
+      }
+      const nextIdx = existingItems.length + added.length + 1;
+      const dst = path.join(refsDir, `ref_${String(nextIdx).padStart(2, '0')}${ext}`);
+      fs.writeFileSync(dst, buffer);
+      added.push({
+        index: nextIdx,
+        id: `ref_${String(nextIdx).padStart(2, '0')}`,
+        title: c.title,
+        sourceUrl: c.sourceUrl,
+        ...(c.liveUrl ? { liveUrl: c.liveUrl } : {}),
+        imageUrl: c.imageUrl,
+        gallery: c.gallery,
+        localPath: dst,
+      });
+    } catch {}
+  }
+  return added;
 }
 
 async function cmdHarvest() {
@@ -914,12 +1079,12 @@ async function cmdHarvest() {
   const source = (getFlag('--source', 'diverse') || 'diverse').toLowerCase();
   const urlsFlag = getFlag('--urls', null);
   const localFlag = getFlag('--local', null);
-  const count = Math.max(1, Math.min(16, Number(getFlag('--count', '8'))));
+  const count = Math.max(1, Math.min(36, Number(getFlag('--count', '16'))));
 
   const refsDir = path.join(outDir, 'refs');
   ensureDir(refsDir);
 
-  const items = [];
+  let items = [];
   if (localFlag) {
     const srcDir = path.resolve(localFlag);
     if (!fs.existsSync(srcDir)) throw new Error(`Local reference dir not found: ${srcDir}`);
@@ -956,67 +1121,16 @@ async function cmdHarvest() {
       });
     }
   } else {
-    let candidates = [];
-    if (source === 'diverse' || source === 'all') {
-      const perSource = Math.max(3, Math.ceil(count / 2) + 2);
-      const settled = await Promise.allSettled([
-        harvestFromCuratedDesign({ count: perSource }),
-        harvestFromGodly({ count: perSource }),
-        harvestFromSaasLanding({ count: perSource, query }),
-        harvestFromMinimalGallery({ domains, query, count: perSource }),
-      ]);
-      const buckets = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
-      candidates = interleaveCandidates(buckets, count + 6);
-    } else if (source === 'godly') {
-      candidates = await harvestFromGodly({ count: count + 4 });
-    } else if (source === 'curated') {
-      candidates = await harvestFromCuratedDesign({ count: count + 4 });
-    } else if (source === 'saas') {
-      candidates = await harvestFromSaasLanding({ count: count + 4, query });
-    } else if (source === 'mixed') {
-      const half = Math.ceil(count / 2) + 2;
-      const [mg, gd] = await Promise.allSettled([
-        harvestFromMinimalGallery({ domains, query, count: half }),
-        harvestFromGodly({ count: half }),
-      ]);
-      candidates = interleaveCandidates([mg.value || [], gd.value || []], count + 4);
-    } else {
-      candidates = await harvestFromMinimalGallery({ domains, query, count: count + 4 });
-    }
-
-    for (let i = 0; i < candidates.length; i++) {
-      if (items.length >= count) break;
-      const c = candidates[i];
-      try {
-        const { buffer, contentType } = await fetchBuffer(c.imageUrl, 4, 12000);
-        let ext = path.extname(new URL(c.imageUrl).pathname).toLowerCase();
-        if (!/^\.(png|jpe?g|webp)$/.test(ext)) {
-          ext = contentType.includes('webp') ? '.webp' : contentType.includes('png') ? '.png' : '.jpg';
-        }
-        const nextIdx = items.length + 1;
-        const dst = path.join(refsDir, `ref_${String(nextIdx).padStart(2, '0')}${ext}`);
-        fs.writeFileSync(dst, buffer);
-        items.push({
-          index: nextIdx,
-          id: `ref_${String(nextIdx).padStart(2, '0')}`,
-          title: c.title,
-          sourceUrl: c.sourceUrl,
-          ...(c.liveUrl ? { liveUrl: c.liveUrl } : {}),
-          imageUrl: c.imageUrl,
-          gallery: c.gallery,
-          localPath: dst,
-        });
-      } catch {}
-    }
+    items = await harvestDiverseBatch({ domains, query, source, count, outDir, existingItems: [], batchIndex: 0 });
   }
 
   if (!items.length) throw new Error('No reference images harvested.');
 
-  // Render clean Recognition Board (1600x920)
+  // Render clean Recognition Board (scaled dynamically to fit 16+ cards cleanly)
   const cols = items.length <= 6 ? 3 : 4;
   const rows = Math.ceil(items.length / cols);
   const width = 1600;
-  const height = rows === 1 ? 520 : 920;
+  const height = Math.max(520, rows * 440);
 
   const cardsHtml = items
     .map((it) => {
@@ -1089,13 +1203,32 @@ async function cmdHarvest() {
   const boardPath = path.join(outDir, 'recognition-board.png');
   runChromeScreenshotFromHtml(boardHtml, boardPath, { width, height, virtualTimeMs: 2500 });
 
-  const pickerPath = writePickerAssets({ harvestDir: outDir, harvest: { domain: domainRaw, source: localFlag ? 'local' : urlsFlag ? 'urls' : source, items } });
+  const activeSource = localFlag ? 'local' : urlsFlag ? 'urls' : source;
+  const canLoadMore = !localFlag && !urlsFlag;
+  const onLoadMore = canLoadMore
+    ? async ({ harvest, count: reqCount, batchIndex }) =>
+        harvestDiverseBatch({
+          domains,
+          query,
+          source: harvest?.source || activeSource,
+          count: reqCount,
+          outDir,
+          existingItems: harvest?.items || [],
+          batchIndex,
+        })
+    : null;
+
+  const pickerPath = writePickerAssets({
+    harvestDir: outDir,
+    harvest: { domain: domainRaw, source: activeSource, items },
+    canLoadMore,
+  });
 
   const report = {
     schemaVersion: 'ceiling-harvest-v1',
     harvestedAt: new Date().toISOString(),
     domain: domainRaw,
-    source: localFlag ? 'local' : urlsFlag ? 'urls' : source,
+    source: activeSource,
     count: items.length,
     boardPath,
     pickerPath,
@@ -1116,6 +1249,7 @@ async function cmdHarvest() {
       harvestDir: outDir,
       port: Number(getFlag('--port', '4174')),
       wait: hasFlag('--wait'),
+      onLoadMore,
     });
   }
 }
@@ -1126,7 +1260,31 @@ async function cmdPickRefs() {
   );
   const port = Number(getFlag('--port', '4174'));
   const wait = hasFlag('--wait');
-  await serveReferencePicker({ harvestDir, port, wait });
+
+  let onLoadMore = null;
+  const harvestJsonPath = path.join(harvestDir, 'harvest.json');
+  if (fs.existsSync(harvestJsonPath)) {
+    const h = JSON.parse(fs.readFileSync(harvestJsonPath, 'utf8'));
+    const hSource = String(h?.source || 'diverse').toLowerCase();
+    if (hSource !== 'local' && hSource !== 'urls') {
+      const hDomains = String(h?.domain || 'product,architecture,branding')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      onLoadMore = async ({ harvest, count: reqCount, batchIndex }) =>
+        harvestDiverseBatch({
+          domains: hDomains,
+          query: null,
+          source: harvest?.source || hSource,
+          count: reqCount,
+          outDir: harvestDir,
+          existingItems: harvest?.items || [],
+          batchIndex,
+        });
+    }
+  }
+
+  await serveReferencePicker({ harvestDir, port, wait, onLoadMore });
 }
 
 // ---------------------------------------------------------------------------
@@ -4453,7 +4611,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.10.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.10.1 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
@@ -4463,7 +4621,7 @@ function cmdInstallSkill() {
   node ceiling-taste.mjs --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-system --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--check-dark] [--strict] --out <dir>
-  node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source diverse|minimal|godly|curated|saas|mixed] [--urls <csv>] [--local <dir>] [--count 8] [--serve] [--port 4174] --out <dir>
+  node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source diverse|dark|httpster|deadsimple|minimal|godly|curated|saas|mixed] [--urls <csv>] [--local <dir>] [--count 16] [--serve] [--port 4174] --out <dir>
   node ceiling-taste.mjs --pick-refs --harvest-dir <dir> [--port 4174] [--wait]
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>
