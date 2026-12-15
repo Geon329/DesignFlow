@@ -1,4 +1,4 @@
-# DesignFlow — Full-Spectrum UX · Flow · Design System · Craft × Floor × Ceiling Harness (`v0.9.0`)
+# DesignFlow — Full-Spectrum UX · Flow · Design System · Craft × Floor × Ceiling Harness (`v0.10.0`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
@@ -16,13 +16,14 @@
 ```text
 D:\DesignFlow\
 ├── README.md                                  # 사용 가이드 및 CLI 레퍼런스
-├── SKILL.md                                   # 에이전트용 DesignFlow v0.9.0 프로토콜
+├── SKILL.md                                   # 에이전트용 DesignFlow v0.10.0 프로토콜
 ├── package.json                               # ESM 패키지 (npm test / npm run install-skill)
 ├── .github/workflows/pages.yml                # GitHub Pages 자동 배포 워크플로우 (./ceiling-poc)
 ├── scripts/
 │   ├── ceiling-taste.mjs                      # 올인원 CLI 엔진
-│   ├── lib/                                   # v0.8~v0.9 모듈화 블루프린트·감사 엔진
+│   ├── lib/                                   # v0.8~v0.10 모듈화 블루프린트·피커·감사 엔진
 │   │   ├── hypotheses.mjs                     # ANMOK식 상위 2개 개선 가설 & 검증 과제 빌더
+│   │   ├── ref-picker.mjs                     # 4대 갤러리 파서 & 인터랙티브 레퍼런스 피커
 │   │   ├── craft-audit.mjs                    # --audit-craft (타이포·UX라이팅·아이콘·토큰)
 │   │   ├── interaction-audit.mjs              # --audit-interaction (상태·IxD·모바일·심화 A11y)
 │   │   ├── flow-audit.mjs                     # --flow-blueprint & --audit-flow (다단계 Flow · 피츠 법칙)
@@ -30,7 +31,7 @@ D:\DesignFlow\
 │   └── vendor/
 │       └── opengestalt-floor/                 # 외부 경로 의존성 없이 내장된 CDP Floor 백엔드
 ├── tests/
-│   └── ceiling-taste.test.mjs                 # 23개 자동 단위·통합 테스트
+│   └── ceiling-taste.test.mjs                 # 24개 자동 단위·통합 테스트
 ├── docs/
 │   └── ARCHITECTURE_AND_PHILOSOPHY.md         # 제1원칙 설계 철학 및 분석 문서
 └── ceiling-poc/                               # MOTE—4 브랜드 랜딩 PoC (UI 하네스 실증)
@@ -64,9 +65,10 @@ node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#245
 node scripts/ceiling-taste.mjs --story-blueprint --intent "제품 런치 내러티브" --claims "핵심 선언,현장 포착 트립틱,정밀 사양 모노그래프,배치 예약" --plumb-lines "2.1,34.3,66.7" --idle-loop forbid --strict --out .ceiling/stage0-story
 ```
 
-### Stage 0~3 — 레퍼런스 수집, 공간 역컴파일, 키프레임 잠금, 광학 비교
+### Stage 0~3 — 전 장르 레퍼런스 수집(`--source diverse`) · 웹 피커(`--pick-refs`) · 공간/모션 역컴파일 · 광학 비교
 ```powershell
-node scripts/ceiling-taste.mjs --harvest --domain "product,architecture,branding" --count 8 --out .ceiling/stage0-harvest
+node scripts/ceiling-taste.mjs --harvest --source diverse --count 12 --out .ceiling/stage0-harvest
+node scripts/ceiling-taste.mjs --pick-refs --harvest-dir .ceiling/stage0-harvest --port 4174 --wait
 node scripts/ceiling-taste.mjs --decompile --space-ref <targetImg> --harvest-file .ceiling/stage0-harvest/harvest.json --live-url https://candelaoffice.com/ --out .ceiling/stage1-decompile
 node scripts/ceiling-taste.mjs --decompile-motion --url https://candelaoffice.com/ --out .ceiling/stage1-motion
 node scripts/ceiling-taste.mjs --keyframe-board --keyframes .ceiling/stage2-keyframes/raw --blueprint .ceiling/stage1-decompile/blueprint.json --story-blueprint .ceiling/stage0-story/story-blueprint.json --out .ceiling/stage2-keyframes
@@ -92,4 +94,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ce
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — Flow 자동 주행 · 3계층 디자인 시스템/다크모드 · Craft · Interaction · Brownfield 보존 게이트 포함 총 23개 테스트)
+(`tests/ceiling-taste.test.mjs` — 4대 갤러리 피커 · Flow 자동 주행 · 3계층 디자인 시스템/다크모드 · Craft · Interaction · Brownfield 보존 게이트 포함 총 24개 테스트)

@@ -3,7 +3,7 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.9.0 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
+# DesignFlow / Ceiling-Taste v0.10.0 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
 
 **Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
@@ -40,17 +40,20 @@ node scripts/ceiling-taste.mjs --flow-blueprint --profile task-tool --intent "�
 node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --out .ceiling/stage0-system
 ```
 
-## Stage 0 — Live Gallery Harvest & Full-Scroll Rhythm (`--harvest` + `--harvest-scroll`)
-1. Harvest 6–8 real live S-tier websites matching the project context onto `recognition-board.png`:
+## Stage 0 — Diverse Live Gallery Harvest & Interactive Visual Reference Picker (`--harvest` + `--pick-refs`)
+1. Harvest diverse live references across 4 genres (`curated.design` + `godly.website` + `saaslandingpage.com` + `minimal.gallery` via `--source diverse`), emitting `recognition-board.png` + interactive `picker.html`:
    ```bash
-   node scripts/ceiling-taste.mjs --harvest --domain "product,architecture,branding" --count 8 --out .ceiling/stage0-harvest
+   node scripts/ceiling-taste.mjs --harvest --source diverse --count 12 --out .ceiling/stage0-harvest
    ```
-   *(Supports `--source minimal|godly|mixed`, `--query <text>`, `--urls <u1,u2>`, or `--local <dir>`.)*
+   *(Supports `--source diverse|minimal|godly|curated|saas|mixed`, `--query <text>`, `--urls <u1,u2>`, `--local <dir>`, or `--serve --port 4174`.)*
 2. For below-the-fold scroll cadence on local/permitted HTML comps or live captures, slice multi-beat scroll progression:
    ```bash
    node scripts/ceiling-taste.mjs --harvest-scroll --html ./index.html --slices 4 --size 1440x810 --out .ceiling/stage0-scroll
    ```
-3. Embed `recognition-board.png` inline in chat and call `ask_question` (`is_multi_select: true`) so the human's **Recognition Eye** picks `1–2` references (`[1]`–`[8]`) for spatial balance and mood.
+3. Launch the interactive visual picker in the browser (`http://127.0.0.1:4174/`) so the human inspects large zoomable cards, compares pairs side-by-side, visits live URLs, clicks **`공간 구도` / `색감·무드` / `피할 패턴`**, and saves `.ceiling/stage0-harvest/selection.json` directly (only use `ask_question` as fallback if the browser UI is unavailable):
+   ```bash
+   node scripts/ceiling-taste.mjs --pick-refs --harvest-dir .ceiling/stage0-harvest --port 4174 --wait
+   ```
 
 ## Stage 1 — Spatial, Live Motion DNA & Mood C Decompilation (`--decompile` + `--decompile-motion`)
 Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quadrantMass`, `focalAnchorBox`, `quietZones`, and `visualKeyframePromptBlock`) AND, when a live reference URL or local HTML exists, run live Chrome CDP scroll probing (`--decompile-motion --url <url>` or `--decompile --live-url <url>`) to lock the reference's true temporal physics (`scrollArchetype`: `fixed-chrome-center-reel` | `sticky-aperture-showcase` | `editorial-parallax-flow` | `static-editorial-flow`, `fixedChrome`, `topTicker`, and `recommendedIdleLoopPolicy`) before compiling `--story-blueprint --motion-blueprint <motion-blueprint.json>`. Record shared vertical plumb lines (e.g., header columns snapped directly to hero split seams and below-the-fold columns).

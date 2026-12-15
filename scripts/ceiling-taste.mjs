@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.9.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.10.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
  * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Multi-Step User Flow + 3-Tier Design System
  * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
@@ -13,7 +13,8 @@
  *   --audit-interaction  CDP hover IxD, modal Trap/Esc/Restore, edge states & mobile 44px audit
  *   --audit-flow         CDP multi-step walkthrough, dead-click, Fitts ID, wayfinding & back-restore audit
  *   --audit-system       CDP semantic token, component variant/disabled/danger, proximity & dark-mode parity audit
- *   --harvest            Harvest real S-tier references onto a Recognition Board
+ *   --harvest            Harvest diverse references across 4 galleries (--source diverse) + emit picker.html
+ *   --pick-refs          Serve interactive browser gallery picker -> saves selection.json
  *   --decompile          Extract spatial skeleton, Mood C color share & craft rules [--live-url <url>]
  *   --decompile-motion   Extract live CDP scroll archetype, fixed chrome, ticker & infinite-loop DNA
  *   --keyframe-board     Score visual keyframes against blueprint + emit 10% ruler & plumb grids
@@ -35,6 +36,13 @@ import { runAuditCraft } from './lib/craft-audit.mjs';
 import { runAuditFlow, runFlowBlueprint } from './lib/flow-audit.mjs';
 import { buildRedesignBrief } from './lib/hypotheses.mjs';
 import { runAuditInteraction } from './lib/interaction-audit.mjs';
+import {
+  interleaveCandidates,
+  parseCuratedDesignHtml,
+  parseSaasLandingPosts,
+  serveReferencePicker,
+  writePickerAssets,
+} from './lib/ref-picker.mjs';
 import { runAuditSystem, runSystemBlueprint } from './lib/system-audit.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -885,15 +893,28 @@ async function harvestFromGodly({ count }) {
   return results.slice(0, count);
 }
 
+async function harvestFromCuratedDesign({ count }) {
+  const { buffer } = await fetchBuffer('https://www.curated.design/', 3, 12000);
+  return parseCuratedDesignHtml(buffer.toString('utf8'), count);
+}
+
+async function harvestFromSaasLanding({ count, query }) {
+  const params = new URLSearchParams({ per_page: String(Math.min(20, Math.max(count + 4, 10))), _embed: '1' });
+  if (query) params.set('search', query);
+  const { buffer } = await fetchBuffer(`https://saaslandingpage.com/wp-json/wp/v2/posts?${params.toString()}`, 3, 12000);
+  const posts = JSON.parse(buffer.toString('utf8'));
+  return parseSaasLandingPosts(posts, count);
+}
+
 async function cmdHarvest() {
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage0-harvest')));
   const domainRaw = getFlag('--domain', 'product,architecture,branding');
   const domains = domainRaw.split(',').map((s) => s.trim()).filter(Boolean);
   const query = getFlag('--query', null);
-  const source = (getFlag('--source', 'minimal') || 'minimal').toLowerCase();
+  const source = (getFlag('--source', 'diverse') || 'diverse').toLowerCase();
   const urlsFlag = getFlag('--urls', null);
   const localFlag = getFlag('--local', null);
-  const count = Math.max(1, Math.min(12, Number(getFlag('--count', '8'))));
+  const count = Math.max(1, Math.min(16, Number(getFlag('--count', '8'))));
 
   const refsDir = path.join(outDir, 'refs');
   ensureDir(refsDir);
@@ -929,44 +950,63 @@ async function cmdHarvest() {
         id: `ref_${String(i + 1).padStart(2, '0')}`,
         title: new URL(urls[i]).hostname,
         sourceUrl: urls[i],
+        liveUrl: urls[i],
         gallery: 'live-url',
         localPath: dst,
       });
     }
   } else {
     let candidates = [];
-    if (source === 'godly') {
-      candidates = await harvestFromGodly({ count });
-    } else if (source === 'mixed') {
-      const half = Math.ceil(count / 2);
-      const [mg, gd] = await Promise.all([
-        harvestFromMinimalGallery({ domains, query, count: half }),
-        harvestFromGodly({ count: count - half }),
+    if (source === 'diverse' || source === 'all') {
+      const perSource = Math.max(3, Math.ceil(count / 2) + 2);
+      const settled = await Promise.allSettled([
+        harvestFromCuratedDesign({ count: perSource }),
+        harvestFromGodly({ count: perSource }),
+        harvestFromSaasLanding({ count: perSource, query }),
+        harvestFromMinimalGallery({ domains, query, count: perSource }),
       ]);
-      candidates = [...mg, ...gd].slice(0, count);
+      const buckets = settled.map((r) => (r.status === 'fulfilled' ? r.value : []));
+      candidates = interleaveCandidates(buckets, count + 6);
+    } else if (source === 'godly') {
+      candidates = await harvestFromGodly({ count: count + 4 });
+    } else if (source === 'curated') {
+      candidates = await harvestFromCuratedDesign({ count: count + 4 });
+    } else if (source === 'saas') {
+      candidates = await harvestFromSaasLanding({ count: count + 4, query });
+    } else if (source === 'mixed') {
+      const half = Math.ceil(count / 2) + 2;
+      const [mg, gd] = await Promise.allSettled([
+        harvestFromMinimalGallery({ domains, query, count: half }),
+        harvestFromGodly({ count: half }),
+      ]);
+      candidates = interleaveCandidates([mg.value || [], gd.value || []], count + 4);
     } else {
-      candidates = await harvestFromMinimalGallery({ domains, query, count });
+      candidates = await harvestFromMinimalGallery({ domains, query, count: count + 4 });
     }
 
     for (let i = 0; i < candidates.length; i++) {
+      if (items.length >= count) break;
       const c = candidates[i];
-      const { buffer, contentType } = await fetchBuffer(c.imageUrl, 4, 12000);
-      let ext = path.extname(new URL(c.imageUrl).pathname).toLowerCase();
-      if (!/^\.(png|jpe?g|webp)$/.test(ext)) {
-        ext = contentType.includes('webp') ? '.webp' : contentType.includes('png') ? '.png' : '.jpg';
-      }
-      const dst = path.join(refsDir, `ref_${String(i + 1).padStart(2, '0')}${ext}`);
-      fs.writeFileSync(dst, buffer);
-      items.push({
-        index: i + 1,
-        id: `ref_${String(i + 1).padStart(2, '0')}`,
-        title: c.title,
-        sourceUrl: c.sourceUrl,
-        ...(c.liveUrl ? { liveUrl: c.liveUrl } : {}),
-        imageUrl: c.imageUrl,
-        gallery: c.gallery,
-        localPath: dst,
-      });
+      try {
+        const { buffer, contentType } = await fetchBuffer(c.imageUrl, 4, 12000);
+        let ext = path.extname(new URL(c.imageUrl).pathname).toLowerCase();
+        if (!/^\.(png|jpe?g|webp)$/.test(ext)) {
+          ext = contentType.includes('webp') ? '.webp' : contentType.includes('png') ? '.png' : '.jpg';
+        }
+        const nextIdx = items.length + 1;
+        const dst = path.join(refsDir, `ref_${String(nextIdx).padStart(2, '0')}${ext}`);
+        fs.writeFileSync(dst, buffer);
+        items.push({
+          index: nextIdx,
+          id: `ref_${String(nextIdx).padStart(2, '0')}`,
+          title: c.title,
+          sourceUrl: c.sourceUrl,
+          ...(c.liveUrl ? { liveUrl: c.liveUrl } : {}),
+          imageUrl: c.imageUrl,
+          gallery: c.gallery,
+          localPath: dst,
+        });
+      } catch {}
     }
   }
 
@@ -1049,6 +1089,8 @@ async function cmdHarvest() {
   const boardPath = path.join(outDir, 'recognition-board.png');
   runChromeScreenshotFromHtml(boardHtml, boardPath, { width, height, virtualTimeMs: 2500 });
 
+  const pickerPath = writePickerAssets({ harvestDir: outDir, harvest: { domain: domainRaw, source: localFlag ? 'local' : urlsFlag ? 'urls' : source, items } });
+
   const report = {
     schemaVersion: 'ceiling-harvest-v1',
     harvestedAt: new Date().toISOString(),
@@ -1056,6 +1098,7 @@ async function cmdHarvest() {
     source: localFlag ? 'local' : urlsFlag ? 'urls' : source,
     count: items.length,
     boardPath,
+    pickerPath,
     items,
     askQuestionPayload: {
       question: 'Recognition Board에서 이번 프로젝트의 공간 비례/무드에 가장 가까운 레퍼런스 1~2개를 골라주세요.',
@@ -1065,8 +1108,25 @@ async function cmdHarvest() {
   };
   const harvestJsonPath = path.join(outDir, 'harvest.json');
   fs.writeFileSync(harvestJsonPath, JSON.stringify(report, null, 2), 'utf8');
-  console.log(`[HARVEST] ${items.length} references -> ${boardPath}`);
+  console.log(`[HARVEST] ${items.length} references -> ${boardPath} (picker: ${pickerPath})`);
   console.log(JSON.stringify(report, null, 2));
+
+  if (hasFlag('--serve')) {
+    await serveReferencePicker({
+      harvestDir: outDir,
+      port: Number(getFlag('--port', '4174')),
+      wait: hasFlag('--wait'),
+    });
+  }
+}
+
+async function cmdPickRefs() {
+  const harvestDir = path.resolve(
+    getFlag('--harvest-dir', getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage0-harvest')))
+  );
+  const port = Number(getFlag('--port', '4174'));
+  const wait = hasFlag('--wait');
+  await serveReferencePicker({ harvestDir, port, wait });
 }
 
 // ---------------------------------------------------------------------------
@@ -4374,6 +4434,7 @@ function cmdInstallSkill() {
 (async () => {
   try {
     if (hasFlag('--harvest')) await cmdHarvest();
+    else if (hasFlag('--pick-refs')) await cmdPickRefs();
     else if (hasFlag('--harvest-scroll')) await cmdHarvestScroll();
     else if (hasFlag('--audit-scroll')) await cmdAuditScroll();
     else if (hasFlag('--keyframe-board')) await cmdKeyframeBoard();
@@ -4392,7 +4453,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.9.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.10.0 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
@@ -4402,7 +4463,8 @@ function cmdInstallSkill() {
   node ceiling-taste.mjs --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-system --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--check-dark] [--strict] --out <dir>
-  node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source minimal|godly|mixed] [--urls <csv>] [--local <dir>] [--count 8] --out <dir>
+  node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source diverse|minimal|godly|curated|saas|mixed] [--urls <csv>] [--local <dir>] [--count 8] [--serve] [--port 4174] --out <dir>
+  node ceiling-taste.mjs --pick-refs --harvest-dir <dir> [--port 4174] [--wait]
   node ceiling-taste.mjs --harvest-scroll --html <localHtmlFile> [--slices 3] [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --audit-scroll --html <htmlOrDir> [--steps 7] [--size 1440x810] [--story-blueprint <story-blueprint.json>] [--allow-scroll-snap] [--strict] --out <dir>
   node ceiling-taste.mjs --decompile --space-ref <pathOrIdx> [--color-ref <pathOrIdx>] [--harvest-file <harvest.json>] [--live-url <urlOrHtml>] [--with-motion] --out <dir>

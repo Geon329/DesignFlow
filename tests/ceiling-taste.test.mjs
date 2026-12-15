@@ -1500,3 +1500,96 @@ test('system-blueprint generates 3-tier tokens and audit-system catches destruct
   assert.equal(goodRep.polarityParity.tested, true);
   assert.ok(goodRep.polarityParity.darkBodyContrast >= 4.5);
 });
+
+test('v0.10.0 diverse gallery parsers, picker.html generation, and interactive --pick-refs HTTP selection API', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v010-picker-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const {
+    interleaveCandidates,
+    parseCuratedDesignHtml,
+    parseSaasLandingPosts,
+    serveReferencePicker,
+  } = await import(new URL('../scripts/lib/ref-picker.mjs', import.meta.url).href);
+
+  const curatedHtml = `<a href="/sites/s/101/"><img src="https://craftwork-files.b-cdn.net/previews/www.clusia.com_.png?width=800" alt="Screenshot of the Clusia website" /></a>
+    <a href="/sites/s/102/"><img src="https://craftwork-files.b-cdn.net/previews/zero.inc_.png?width=800" alt="Screenshot of the Zero website" /></a>`;
+  const curated = parseCuratedDesignHtml(curatedHtml, 4);
+  assert.equal(curated.length, 2);
+  assert.equal(curated[0].title, 'Clusia');
+  assert.equal(curated[0].gallery, 'curated.design');
+  assert.match(curated[0].imageUrl, /width=1200/);
+  assert.equal(curated[0].liveUrl, 'https://www.clusia.com/');
+
+  const saas = parseSaasLandingPosts([
+    {
+      title: { rendered: 'Mobbin &#8211; Library' },
+      link: 'https://saaslandingpage.com/mobbin/',
+      content: { rendered: '<p><a href="https://mobbin.com/">Visit</a></p>' },
+      _embedded: { 'wp:featuredmedia': [{ source_url: 'https://saaslandingpage.com/wp-content/uploads/mobbin.png' }] },
+    },
+  ], 4);
+  assert.equal(saas.length, 1);
+  assert.equal(saas[0].title, 'Mobbin – Library');
+  assert.equal(saas[0].gallery, 'saaslandingpage.com');
+  assert.equal(saas[0].liveUrl, 'https://mobbin.com/');
+
+  const mixed = interleaveCandidates([
+    [{ title: 'A1', imageUrl: 'https://a/1.png', gallery: 'curated.design' }, { title: 'A2', imageUrl: 'https://a/2.png', gallery: 'curated.design' }],
+    [{ title: 'B1', imageUrl: 'https://b/1.png', gallery: 'saaslandingpage.com' }],
+    [{ title: 'C1', imageUrl: 'https://c/1.png', gallery: 'godly.website' }],
+  ], 4);
+  assert.deepEqual(mixed.map((x) => x.title), ['A1', 'B1', 'C1', 'A2']);
+
+  // Create 3 local dummy PNGs and harvest with --local -> emits recognition-board.png + picker.html
+  const rawRefs = path.join(root, 'raw-refs');
+  writePng(path.join(rawRefs, 'alpha.png'), 160, 100, () => [250, 250, 250, 255]);
+  writePng(path.join(rawRefs, 'beta.png'), 160, 100, () => [20, 24, 32, 255]);
+  writePng(path.join(rawRefs, 'gamma.png'), 160, 100, () => [240, 80, 30, 255]);
+
+  const harvestDir = path.join(root, 'harvest');
+  await exec(process.execPath, [cli, '--harvest', '--local', rawRefs, '--count', '3', '--out', harvestDir], { timeout: 30000 });
+  assert.ok(fs.existsSync(path.join(harvestDir, 'harvest.json')));
+  assert.ok(fs.existsSync(path.join(harvestDir, 'recognition-board.png')));
+  assert.ok(fs.existsSync(path.join(harvestDir, 'picker.html')));
+
+  // Exercise interactive picker HTTP API cleanly
+  const srv = await serveReferencePicker({ harvestDir, port: 0, wait: false });
+  t.after(() => { try { srv.server.closeAllConnections?.(); srv.server.close(); } catch {} });
+
+  const htmlRes = await fetch(srv.url);
+  assert.equal(htmlRes.status, 200);
+  const htmlBody = await htmlRes.text();
+  assert.match(htmlBody, /공간 구도/);
+  assert.match(htmlBody, /선택 확정하기/);
+
+  const apiRes = await fetch(`${srv.url}api/harvest`);
+  assert.equal(apiRes.status, 200);
+  const apiJson = await apiRes.json();
+  assert.equal(apiJson.harvest.items.length, 3);
+
+  const imgRes = await fetch(`${srv.url}refs/ref_01.png`);
+  assert.equal(imgRes.status, 200);
+
+  const postRes = await fetch(`${srv.url}api/selection`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      spaceRefId: 'ref_01',
+      colorRefId: 'ref_02',
+      avoidRefIds: ['ref_03'],
+      note: '1번 구도, 2번 색감',
+    }),
+  });
+  assert.equal(postRes.status, 200);
+  const postJson = await postRes.json();
+  assert.equal(postJson.ok, true);
+
+  const savedSelection = JSON.parse(fs.readFileSync(path.join(harvestDir, 'selection.json'), 'utf8'));
+  assert.equal(savedSelection.schemaVersion, 'designflow-ref-selection-v1');
+  assert.equal(savedSelection.spaceRefId, 'ref_01');
+  assert.equal(savedSelection.colorRefId, 'ref_02');
+  assert.deepEqual(savedSelection.avoidRefIds, ['ref_03']);
+  assert.equal(savedSelection.note, '1번 구도, 2번 색감');
+  assert.match(savedSelection.nextCommand, /--decompile --space-ref/);
+});
