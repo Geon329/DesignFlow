@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.10.1 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.10.2 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
  * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Multi-Step User Flow + 3-Tier Design System
  * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
@@ -2272,11 +2272,41 @@ async function cmdOpticalDiff() {
         const paletteDeltaRounded = +paletteDelta.toFixed(4);
         const emptyDrift = Math.abs(tStats.spatialSkeleton.emptySpaceRatio - lStats.spatialSkeleton.emptySpaceRatio);
 
+        // Edge / illustration detail density retention check (v0.10.2)
+        const lumT = new Float32Array(w * h);
+        const lumL = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+          const p = i * 4;
+          lumT[i] = (0.299 * dt[p] + 0.587 * dt[p + 1] + 0.114 * dt[p + 2]) / 255;
+          lumL[i] = (0.299 * dl[p] + 0.587 * dl[p + 1] + 0.114 * dl[p + 2]) / 255;
+        }
+        let edgeT = 0;
+        let edgeL = 0;
+        let innerCount = 0;
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const idx = y * w + x;
+            const gT = Math.hypot(lumT[idx + 1] - lumT[idx - 1], lumT[idx + w] - lumT[idx - w]);
+            const gL = Math.hypot(lumL[idx + 1] - lumL[idx - 1], lumL[idx + w] - lumL[idx - w]);
+            if (gT > 0.06) edgeT++;
+            if (gL > 0.06) edgeL++;
+            innerCount++;
+          }
+        }
+        const targetEdgeDensity = innerCount ? +(edgeT / innerCount).toFixed(4) : 0;
+        const liveEdgeDensity = innerCount ? +(edgeL / innerCount).toFixed(4) : 0;
+        const detailRetentionRatio = targetEdgeDensity > 0.001 ? +(liveEdgeDensity / targetEdgeDensity).toFixed(3) : 1;
+
         document.getElementById('ceiling-json').textContent = JSON.stringify({
           pixelDelta,
           quadrantMassDrift,
           paletteDelta: paletteDeltaRounded,
           emptyDrift: +emptyDrift.toFixed(4),
+          detailDensity: {
+            targetEdgeDensity,
+            liveEdgeDensity,
+            detailRetentionRatio,
+          },
           targetStats: { polarity: tStats.polarity, primaryHex: tStats.colorShare[0].hex, emptySpaceRatio: tStats.spatialSkeleton.emptySpaceRatio, quadrantMass: tQ },
           liveStats: { polarity: lStats.polarity, primaryHex: lStats.colorShare[0].hex, emptySpaceRatio: lStats.spatialSkeleton.emptySpaceRatio, quadrantMass: lQ },
           heatmapDataUri: document.getElementById('ch').toDataURL('image/png'),
@@ -2290,12 +2320,24 @@ async function cmdOpticalDiff() {
   if (!m || !m[1]) throw new Error('Optical diff computation failed in Chrome.');
   const metrics = JSON.parse(decodeHtmlEntities(m[1]));
 
+  const dd = metrics.detailDensity || { targetEdgeDensity: 0, liveEdgeDensity: 0, detailRetentionRatio: 1 };
+  const detailLossPenalty =
+    dd.targetEdgeDensity >= 0.015 && dd.detailRetentionRatio < 0.72
+      ? +Math.min(24, (0.72 - dd.detailRetentionRatio) * 45).toFixed(1)
+      : 0;
+  const detailDensity = { ...dd, detailLossPenalty };
+
   const rangeSliders = overFraming.rawRangeSliders || 0;
   const overFramePenalty = Math.max(0, overFraming.borderedBoxes - 3) * 4 + Math.max(0, overFraming.pillBadges - 2) * 2.5 + rangeSliders * 8;
-  const rawScore = 100 - (metrics.pixelDelta * 48 + metrics.quadrantMassDrift * 28 + metrics.paletteDelta * 26 + metrics.emptyDrift * 20) - overFramePenalty;
+  const rawScore = 100 - (metrics.pixelDelta * 48 + metrics.quadrantMassDrift * 28 + metrics.paletteDelta * 26 + metrics.emptyDrift * 20) - overFramePenalty - detailLossPenalty;
   const opticalMatchScore = +Math.max(0, Math.min(100, rawScore)).toFixed(1);
 
   const corrections = [];
+  if (detailLossPenalty > 0) {
+    corrections.push(
+      `Illustration/detail density collapsed (live edge density ${(dd.liveEdgeDensity * 100).toFixed(1)}% vs target ${(dd.targetEdgeDensity * 100).toFixed(1)}%, retention=${Math.round(dd.detailRetentionRatio * 100)}%) — preserve high-craft illustration linework/detail instead of flattening into sparse wireframe shapes.`
+    );
+  }
   if (metrics.paletteDelta > 0.14) {
     corrections.push(`Primary background palette drifted (${metrics.liveStats.primaryHex} vs target ${metrics.targetStats.primaryHex}) — lock surface color to target.`);
   }
@@ -2374,6 +2416,7 @@ async function cmdOpticalDiff() {
     quadrantMassDrift: metrics.quadrantMassDrift,
     paletteDelta: metrics.paletteDelta,
     emptyDrift: metrics.emptyDrift,
+    detailDensity,
     overFraming,
     overFramePenalty,
     targetStats: metrics.targetStats,
@@ -2398,13 +2441,34 @@ function runEngine(cliPath, args) {
   });
 }
 
+function hasTechnicalManualMarker(targetDir) {
+  try {
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isFile() || !/\.html?$/i.test(ent.name)) continue;
+      const head = fs.readFileSync(path.join(targetDir, ent.name), 'utf8').slice(0, 4096);
+      if (/data-(?:design-)?genre=["']technical-manual["']/i.test(head)) return true;
+    }
+  } catch {}
+  return false;
+}
+
 async function cmdFloorGate() {
   const targetDirArg = getFlag('--target-dir');
-  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--profile editorial-showcase|product-ui] [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]');
+  if (!targetDirArg) throw new Error('Usage: --floor-gate --target-dir <htmlDir> --out <outDir> [--profile editorial-showcase|product-ui] [--genre auto|general|technical-manual] [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]');
   const targetDir = path.resolve(targetDirArg);
   if (!fs.existsSync(targetDir)) throw new Error(`Target dir not found: ${targetDir}`);
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage4-floor')));
   const floorProfile = getFlag('--profile', 'editorial-showcase');
+  const genreFlag = (getFlag('--genre', 'auto') || 'auto').toLowerCase();
+  const effectiveGenre =
+    genreFlag === 'technical-manual'
+      ? 'technical-manual'
+      : genreFlag === 'general'
+        ? 'general'
+        : hasTechnicalManualMarker(targetDir)
+          ? 'technical-manual'
+          : 'general';
   const storyBlueprintFlag = getFlag('--story-blueprint', null);
   const scrollAuditFlag = getFlag('--scroll-audit', null);
   const runMotion = hasFlag('--motion');
@@ -2467,7 +2531,35 @@ async function cmdFloorGate() {
   }
 
   const domItems = domAudit.items || [];
-  const minRDom = domItems.length ? Math.min(...domItems.map((x) => Number(x.rDomCraft ?? 0))) : 0;
+  const rawMinRDom = domItems.length ? Math.min(...domItems.map((x) => Number(x.rDomCraft ?? 0))) : 0;
+  let minRDom = rawMinRDom;
+  if (effectiveGenre === 'technical-manual' && domItems.length) {
+    const calibrated = domItems.map((x) => {
+      const rawScore = Number(x.rDomCraft ?? 0);
+      const hardClean =
+        Number(x.metrics?.desktopOverflowX ?? 0) === 0 &&
+        Number(x.metrics?.mobileOverflowX ?? 0) === 0 &&
+        Number(x.metrics?.lowContrastCount ?? 0) === 0 &&
+        Number(x.metrics?.collisionCount ?? 0) === 0 &&
+        Number(x.metrics?.smallTargetCount ?? 0) === 0 &&
+        (x.craftSignals?.fullScreenNoiseOverlays?.length || 0) === 0 &&
+        (x.craftSignals?.decorativeAsciiBlocks?.length || 0) === 0;
+      if (!hardClean) return rawScore;
+      const samples = Array.isArray(x.craftSignals?.monoCornerStampSamples) ? x.craftSignals.monoCornerStampSamples : [];
+      const hasFakeHudTelemetry = samples.some((s) => /sys\.|online|status:\s*ok|lat\s*\d|fps\b|0x[0-9a-f]{2}|telemetry|coord/i.test(String(s)));
+      const issues = Array.isArray(x.domIssues) ? x.domIssues : [];
+      const restraintCredit =
+        !hasFakeHudTelemetry && issues.some((d) => d.code === 'mono-corner-stamp-slop')
+          ? Math.min(20, Math.max(0, 25 - Number(x.sub?.restraintScope ?? 25)))
+          : 0;
+      const numberCredit = issues.some((d) => d.code === 'numbered-01-02-03')
+        ? Math.min(2, Math.max(0, 5 - Number(x.sub?.copyDiscipline ?? 5)))
+        : 0;
+      return Math.min(100, rawScore + restraintCredit + numberCredit);
+    });
+    minRDom = Math.min(...calibrated);
+  }
+  const genreCalibrationApplied = minRDom > rawMinRDom;
   const allDomFloor = domItems.length ? domItems.every((x) => x.domFloorPass === true) : false;
   const maxDesktopOvf = domItems.length ? Math.max(...domItems.map((x) => Number(x.metrics?.desktopOverflowX ?? 0))) : 0;
   const maxMobileOvf = domItems.length ? Math.max(...domItems.map((x) => Number(x.metrics?.mobileOverflowX ?? 0))) : 0;
@@ -2514,10 +2606,13 @@ async function cmdFloorGate() {
   const report = {
     schemaVersion: 'ceiling-floor-report-v1',
     targetDir,
+    effectiveGenre,
+    genreCalibrationApplied,
     floorPass,
     codeCheckPass,
     domFloorPass: allDomFloor,
     rDomCraft: minRDom,
+    rawRDomCraft: rawMinRDom,
     desktopOverflowX: maxDesktopOvf,
     mobileOverflowX: maxMobileOvf,
     focusRingPassed,
@@ -2769,7 +2864,23 @@ async function cmdAuditScroll() {
       const thrashProps = new Set(['all', 'top', 'left', 'right', 'bottom', 'width', 'height', 'margin', 'margin-top', 'margin-left', 'padding', 'font-size']);
       let styleText = '';
       for (const st of document.querySelectorAll('style')) styleText += '\\n' + (st.textContent || '');
-      const hasReducedMotionSupport = /prefers-reduced-motion\\s*:\\s*reduce/i.test(styleText);
+      let sheetHasReducedMotion = false;
+      try {
+        for (const sheet of Array.from(document.styleSheets || [])) {
+          let rules;
+          try { rules = sheet.cssRules; } catch { continue; }
+          if (!rules) continue;
+          for (const rule of Array.from(rules)) {
+            const cond = rule.conditionText || rule.media?.mediaText || '';
+            if (/prefers-reduced-motion\\s*:\\s*reduce/i.test(cond) || /prefers-reduced-motion\\s*:\\s*reduce/i.test(rule.cssText || '')) {
+              sheetHasReducedMotion = true;
+              break;
+            }
+          }
+          if (sheetHasReducedMotion) break;
+        }
+      } catch {}
+      const hasReducedMotionSupport = sheetHasReducedMotion || /prefers-reduced-motion\\s*:\\s*reduce/i.test(styleText);
 
       // Check computed scroll-snap-type before scrolling
       const snapTargets = [document.documentElement, document.body, ...Array.from(document.querySelectorAll('main, .curtain-stage, section'))];
@@ -3045,6 +3156,9 @@ async function cmdAuditScroll() {
   const m = dom.match(/<pre id="ceiling-json">([\s\S]*?)<\/pre>/);
   if (!m || !m[1]) throw new Error('Scroll audit telemetry probe failed in Chrome.');
   const telemetry = JSON.parse(decodeHtmlEntities(m[1]));
+  if (/prefers-reduced-motion\s*:\s*reduce/i.test(collectAuthorCssText(htmlFile, rawHtml))) {
+    telemetry.hasReducedMotionSupport = true;
+  }
 
   const beatsList = telemetry.beats || [];
   const seamsList = telemetry.seams || [];
@@ -4611,7 +4725,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.10.1 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.10.2 Usage:
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
@@ -4629,7 +4743,7 @@ function cmdInstallSkill() {
   node ceiling-taste.mjs --decompile-motion --url <urlOrHtml> [--size 1440x810] --out <dir>
   node ceiling-taste.mjs --keyframe-board --keyframes <dirOrCsv> [--blueprint <blueprint.json>] [--story-blueprint <story-blueprint.json>] --out <dir>
   node ceiling-taste.mjs --optical-diff --target <keyframeImg> (--html <htmlOrDir> | --render <png>) [--section <selector> | --scroll-y <px>] --out <dir> [--size 1440x900]
-  node ceiling-taste.mjs --floor-gate --target-dir <htmlDir> --out <dir> [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]
+  node ceiling-taste.mjs --floor-gate --target-dir <htmlDir> --out <dir> [--genre auto|general|technical-manual] [--story-blueprint <story-blueprint.json>] [--scroll-audit <scroll-audit.json>] [--motion] [--strict]
   node ceiling-taste.mjs --install-skill [--targets <csvDirs>] [--copy] [--dry-run]`);
       process.exit(1);
     }

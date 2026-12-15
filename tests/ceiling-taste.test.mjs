@@ -1745,3 +1745,109 @@ test('v0.10.1 6-gallery diverse parsers, liveUrl extraction, showcase filtering,
   assert.equal(persisted.items.length, 3);
   assert.equal(persisted.items[2].id, 'ref_03');
 });
+
+test('v0.10.2 optical-diff detail-density collapse penalty, external CSS reduced-motion, and floor-gate technical-manual genre calibration', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v0102-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  // 1. High-detail target PNG (dense grid + isometric cobalt linework) -> targetEdgeDensity >= 0.03
+  const targetPng = path.join(root, 'dense-target.png');
+  writePng(targetPng, 320, 200, (x, y, w, h) => {
+    if (x > w * 0.40 && x < w * 0.92 && y > h * 0.14 && y < h * 0.86) {
+      const gx = x % 8 === 0 || y % 8 === 0;
+      const diag1 = Math.abs((x - w * 0.66) * 0.55 - (y - h * 0.50)) < 2;
+      const diag2 = Math.abs((x - w * 0.66) * 0.55 + (y - h * 0.50)) < 2;
+      const rings = Math.abs(Math.hypot(x - w * 0.66, (y - h * 0.50) * 1.4) % 14 - 7) < 1.2;
+      if (diag1 || diag2 || rings) return [30, 64, 255, 255];
+      if (gx) return [205, 214, 238, 255];
+      return [244, 246, 250, 255];
+    }
+    return [251, 251, 252, 255];
+  });
+
+  const denseSvgLines = Array.from({ length: 16 }, (_, i) => {
+    const r = 10 + i * 7;
+    return `<ellipse cx="460" cy="300" rx="${r * 1.6}" ry="${r}" fill="none" stroke="#1E40FF" stroke-width="2" />`;
+  }).join('');
+  const denseGridLines = Array.from({ length: 24 }, (_, i) =>
+    `<line x1="${280 + i * 16}" y1="80" x2="${280 + i * 16}" y2="520" stroke="#9EAAD4" stroke-width="1" />`
+  ).join('');
+  const denseHtml = path.join(root, 'dense.html');
+  fs.writeFileSync(
+    denseHtml,
+    `<!doctype html><html><body style="margin:0;background:#FBFBFC;width:100vw;height:100vh;">
+      <svg viewBox="0 0 800 500" style="width:100%;height:100%;display:block;">${denseGridLines}${denseSvgLines}</svg>
+    </body></html>`
+  );
+
+  const flatHtml = path.join(root, 'flattened.html');
+  fs.writeFileSync(
+    flatHtml,
+    `<!doctype html><html><body style="margin:0;background:#FBFBFC;position:relative;width:100vw;height:100vh;">
+      <div style="position:absolute;left:40%;top:14%;width:52%;height:72%;background:#EEF1FA;"></div>
+    </body></html>`
+  );
+
+  const outDense = path.join(root, 'diff-dense');
+  const outFlat = path.join(root, 'diff-flat');
+  await exec(process.execPath, [cli, '--optical-diff', '--target', targetPng, '--html', denseHtml, '--out', outDense], { timeout: 30000 });
+  await exec(process.execPath, [cli, '--optical-diff', '--target', targetPng, '--html', flatHtml, '--out', outFlat], { timeout: 30000 });
+
+  const repDense = JSON.parse(fs.readFileSync(path.join(outDense, 'optical-diff.json'), 'utf8'));
+  const repFlat = JSON.parse(fs.readFileSync(path.join(outFlat, 'optical-diff.json'), 'utf8'));
+  assert.ok(repFlat.detailDensity.targetEdgeDensity >= 0.015);
+  assert.ok(repFlat.detailDensity.detailRetentionRatio < 0.72);
+  assert.ok(repFlat.detailDensity.detailLossPenalty >= 8, `expected detailLossPenalty >= 8, got ${repFlat.detailDensity.detailLossPenalty}`);
+  assert.ok(repFlat.corrections.some((c) => /Illustration\/detail density collapsed/i.test(c)));
+  assert.ok(repDense.opticalMatchScore >= repFlat.opticalMatchScore + 10, `dense (${repDense.opticalMatchScore}) should clearly outscore flattened (${repFlat.opticalMatchScore})`);
+
+  // 2. External CSS reduced-motion detection in --audit-scroll + technical-manual genre calibration in --floor-gate
+  const manualDir = path.join(root, 'manual');
+  fs.mkdirSync(manualDir);
+  fs.writeFileSync(
+    path.join(manualDir, 'style.css'),
+    `body { margin:0; background:#FCFCFD; color:#161922; font-family:"Pretendard Variable","Malgun Gothic",serif; word-break:keep-all; }
+     main { padding:48px 5%; }
+     section { min-height:86vh; margin-bottom:24px; }
+     #sec-two { min-height:112vh; }
+     h1 { font-size:clamp(36px,4vw,56px); color:#1939B7; margin:0 0 16px; }
+     .mono-fig { font-family:Consolas,monospace; font-size:12px; color:#525B6E; letter-spacing:0.06em; }
+     p { max-width:54ch; line-height:1.62; font-size:16px; }
+     a, button { min-height:44px; padding:8px 16px; display:inline-flex; align-items:center; border:1px solid #1939B7; background:#FCFCFD; color:#1939B7; }
+     a:focus-visible, button:focus-visible { outline:2px solid #1939B7; outline-offset:2px; }
+     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }`
+  );
+  fs.writeFileSync(
+    path.join(manualDir, 'index.html'),
+    `<!doctype html><html lang="ko" data-genre="technical-manual"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+     <title>Systems Manual Test</title><link rel="stylesheet" href="style.css" /></head><body>
+       <main>
+         <section id="sec-one">
+           <h1>SYSTEMS MANUAL</h1>
+           <p>소프트웨어 내부 구조를 전개 도해로 설명하는 기술 매뉴얼 예시입니다.</p>
+           <span class="mono-fig">FIG_001</span> <span class="mono-fig">FIG_002</span>
+           <span class="mono-fig">1. PIXELS AND COLOR</span> <span class="mono-fig">3.6K WORDS</span>
+           <span class="mono-fig">2. FONTS AND VECTORS</span> <span class="mono-fig">2.4K WORDS</span>
+           <button type="button">제1장 읽기</button>
+         </section>
+         <section id="sec-two">
+           <h2 class="mono-fig">3. RUNTIME AND MEMORY</h2>
+           <p>콜 스택과 마이크로태스크 실행 순서를 상세하게 다룹니다.</p>
+           <span class="mono-fig">FIG_003</span> <span class="mono-fig">FIG_004</span>
+         </section>
+       </main>
+     </body></html>`
+  );
+
+  const scrollOut = path.join(root, 'scroll-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(manualDir, 'index.html'), '--out', scrollOut], { timeout: 60000 });
+  const scrollRep = JSON.parse(fs.readFileSync(path.join(scrollOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(scrollRep.hasReducedMotionSupport, true, 'external CSS prefers-reduced-motion must be detected');
+
+  const floorOut = path.join(root, 'floor-out');
+  await exec(process.execPath, [cli, '--floor-gate', '--target-dir', manualDir, '--out', floorOut, '--strict'], { timeout: 60000 });
+  const floorRep = JSON.parse(fs.readFileSync(path.join(floorOut, 'floor-report.json'), 'utf8'));
+  assert.equal(floorRep.effectiveGenre, 'technical-manual');
+  assert.equal(floorRep.floorPass, true);
+  assert.ok(floorRep.rDomCraft >= 90, `expected technical-manual rDomCraft >= 90, got ${floorRep.rDomCraft}`);
+});
