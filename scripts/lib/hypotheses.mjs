@@ -269,6 +269,60 @@ const HYPOTHESIS_CATALOG = {
     hypothesis: '사진·영상 위에 겹치는 텍스트 뒤에 그라디언트 스크림(linear-gradient) 또는 반투명 백드롭을 넣어 배경 피사체 밝기와 무관하게 가독성을 확보하세요.',
     verificationTask: '가장 밝은 배경 이미지 영역 위에서도 헤드라인과 본문이 4.5:1 이상 대비로 읽히는지 확인하세요.',
   },
+
+  // Continuous Trajectory & Journey Flow (--audit-trajectory & v0.11.0 --audit-flow)
+  TRAJECTORY_PACING_WAVE_DRIFT: {
+    hypothesis: '전체 스크롤 0%~100% 구간의 미디어·그래픽 색면·여백 호흡 파형을 래퍼런스 궤적에 맞춰 재조정하고 중간 구간의 단조로운 카드 나열을 제거하세요.',
+    verificationTask: '래퍼런스와 결과물의 8구간 타임라인 스트립을 나란히 두고 0%~100% 호흡 리듬이 일치하는지 대조하세요.',
+  },
+  TRAJECTORY_DISPLAY_SCALE_COLLAPSE: {
+    hypothesis: '대형 디스플레이 타이포그래피(clamp 2.5rem~5.5rem)의 크기 긴장감을 복원해 본문 대비 3배 이상의 위계를 유지하세요.',
+    verificationTask: '스크롤 중 각 챕터 제목이 첫인상과 동일하게 시선 앵커 역할을 하는지 확인하세요.',
+  },
+  TRAJECTORY_MISSING_PHASE_TRANSITION: {
+    hypothesis: '히어로 색면 블록이 스크롤에 따라 실사 미디어 마스크 창으로 전환되거나 키네틱 키워드 리듬이 살아나는 상전이 연출을 구현하세요.',
+    verificationTask: '상단 0%~15% 구간을 천천히 스크롤할 때 정적 박스가 아니라 화면 역할 전환이 매끄럽게 일어나는지 확인하세요.',
+  },
+  TRAJECTORY_MISSING_CARRIER_PARALLAX: {
+    hypothesis: '섹션 경계를 관통해 GPU translate3d로 시차를 만드는 연결 그래픽/스네이크 패럴랙스 트랙을 추가하세요.',
+    verificationTask: '중하단 챕터를 스크롤할 때 색면 리본과 실사 이미지가 서로 다른 속도로 엇갈리며 호흡하는지 확인하세요.',
+  },
+  TRAJECTORY_MATERIALITY_COLLAPSE: {
+    hypothesis: '평면 벡터·SVG·임시 일러스트 대체를 금지하고 고해상도 실사 건축 사진 또는 실사 영상 에셋을 연결해 평면 색면과의 물성 대비를 복구하세요.',
+    verificationTask: '순수 평면 컬러 블록과 고엔트로피 실사 이미지가 한 화면에서 선명한 대비를 이루는지 확인하세요.',
+  },
+  TRAJECTORY_ALIEN_SAAS_WIDGET: {
+    hypothesis: '에디토리얼·포트폴리오 몰입 여정(L1 캔버스)에 끼어든 KPI 숫자판, 계산기, 검색 입력창, 표 위젯을 제거하거나 L2 검색/모노그래프 시트로 격리하세요.',
+    verificationTask: '메인 스크롤 흐름 중 SaaS 대시보드처럼 시선과 감상을 끊는 이질적 위젯이 0개인지 확인하세요.',
+  },
+  FLOW_SCROLL_CONTEXT_LOST: {
+    hypothesis: '상세 모노그래프·드로어를 열었다가 Esc 또는 닫기로 복귀할 때 직전 window.scrollY 위치와 문맥을 100% 보존하세요.',
+    verificationTask: '페이지 중간(40%~70%)에서 프로젝트를 열어 확인한 뒤 닫았을 때 화면이 맨 위로 튀지 않고 보던 위치로 돌아오는지 검증하세요.',
+  },
+  FLOW_ANCHOR_DISCONTINUITY: {
+    hypothesis: '클릭한 프로젝트의 제목과 대표 사진이 열리는 상세 모노그래프 시트와 시각적으로 이어지도록 맥락을 연결하세요.',
+    verificationTask: '대표작 카드를 눌렀을 때 선택한 그 작품의 사진과 제목으로 자연스럽게 확장되는지 확인하세요.',
+  },
+  FLOW_ALIEN_DASHBOARD_POLLUTION: {
+    hypothesis: 'portfolio-immersion 아키타입의 L1 화면에서 대시보드 표·숫자 요약 카드·범위 슬라이더를 제거해 공간 몰입 여정을 유지하세요.',
+    verificationTask: '사용자 여정 전체에서 감상·탐색 흐름을 깨는 관리 도구 위젯이 나타나지 않는지 확인하세요.',
+  },
+  TRAJECTORY_HERO_STATIC_OR_UNDERSIZED: {
+    hypothesis: '히어로 스테이지가 정지 상태이거나 첫 화면을 78% 미만만 점유하고 있습니다. 스크롤 없이 1초 내 자율 모션·시네마가 점화되는 풀블리드 히어로로 재구성하세요.',
+    verificationTask: 'y=0 정지 상태에서 1.1초 대기 시 히어로 내부 영상·캔버스 릴이 자율 재생되며 뷰포트 대부분을 점유하는지 확인하세요.',
+  },
+  TRAJECTORY_MISSING_LAYER_OCCLUSION: {
+    hypothesis: '색면 모노그램과 사진이 분리되어 평면적으로 배치되었습니다. 백그라운드 대형 모노그램([data-snake-back]) 앞을 노치 사진([data-occlusion-front])이 스크롤로 가리며 지나가는 2레이어 차폐 구조를 복원하세요.',
+    verificationTask: '스크롤 구간에 따라 전경 사진의 .pattern-gap 노치가 배면 컬러 블록을 가리는 겹침 높이가 45px 이상 변하는지 확인하세요.',
+  },
+  TRAJECTORY_TYPO_SCALE_MISMATCH: {
+    hypothesis: '레퍼런스 대비 본문·리드 타이포 스케일이 축소되었거나 62ch 제한으로 리드 문단 폭이 잘렸습니다. 풀폭 리드(54px)와 30px/80px/102px 위계를 회복하세요.',
+    verificationTask: '리드 문단이 컨테이너 전폭(85% 이상)으로 흐르며 102px/80px/54px/30px 스케일이 유지되는지 확인하세요.',
+  },
+  TRAJECTORY_BOXED_BUTTON_POLLUTION: {
+    hypothesis: 'L1 화면(<main>/<footer>)에 박스형/채움형 버튼이 과도하게 노출되었습니다. 보조 액션은 언더라인 텍스트 링크(borderless)로 비우고 컨트롤은 메뉴 다이얼로그로 격리하세요.',
+    verificationTask: 'L1 본문과 푸터에 박스형 버튼이 0개이며 메뉴 다이얼로그 내부에서만 도구가 노출되는지 확인하세요.',
+  },
 };
 
 export function buildRedesignBrief({ auditType, targetLabel, profile = 'task-tool', violations = [] }) {

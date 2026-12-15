@@ -73,7 +73,7 @@ export async function runAuditCraft({
           }
           const r = el.getBoundingClientRect();
           if (el.matches('p, .prose p') && (full.length >= 80 || /[가-힣]/.test(full) && full.length >= 45)) {
-            if (r.width / Math.max(10, fsPx) > 62) overwideProseCount++;
+            if (fsPx < 24 && r.width / Math.max(10, fsPx) > 62) overwideProseCount++;
           }
           if (el.matches('p, li, blockquote, dd') && full.length >= 40 && fsPx <= 20) {
             const lhPx = cs.lineHeight === 'normal' ? fsPx * 1.2 : (parseFloat(cs.lineHeight) || fsPx * 1.2);

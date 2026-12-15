@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * Ceiling-Taste Engine v0.10.2 (Zero-Dependency Node 20+ & Headless Chrome CLI)
+ * Ceiling-Taste Engine v0.13.0 (Zero-Dependency Node 20+ & Headless Chrome CLI)
  *
- * Combines a Visual-First Ceiling Aesthetic Engine + Live CDP Motion Decompiler + Multi-Step User Flow + 3-Tier Design System
+ * Combines a Visual-First Ceiling Aesthetic Engine + REA×CDP Live Decompiler + Continuous Scroll Trajectory + Genre Journey Flow + 3-Tier Design System
  * with OpenGestalt's deterministic Chrome CDP Engineering Floor Gate:
+ *   --decompile-live     Extract live CDP Scene Graph (bounds, paintOrder stencils, parallax velocity) + REA listener/V8 execution mechanics
+ *   --extract-trajectory Extract continuous 0%->100% pacing wave, phase transitions & materiality [--import-json]
+ *   --audit-trajectory   Side-by-side 0%->100% filmstrip, waveform MAE, materiality & archetype audit
  *   --ux-blueprint       Partition task-tool features L1->L2->L3 [--mode greenfield|brownfield]
  *   --flow-blueprint     Design multi-step task journeys & executable walkthrough template
  *   --system-blueprint   Emit 3-tier Primitive->Semantic->Component tokens + dark parity CSS
@@ -36,6 +39,7 @@ import { runAuditCraft } from './lib/craft-audit.mjs';
 import { runAuditFlow, runFlowBlueprint } from './lib/flow-audit.mjs';
 import { buildRedesignBrief } from './lib/hypotheses.mjs';
 import { runAuditInteraction } from './lib/interaction-audit.mjs';
+import { runDecompileLive } from './lib/rea-decompiler.mjs';
 import {
   cleanLiveUrl,
   extractLiveUrlFromMinimalDetailHtml,
@@ -53,6 +57,7 @@ import {
   writePickerAssets,
 } from './lib/ref-picker.mjs';
 import { runAuditSystem, runSystemBlueprint } from './lib/system-audit.mjs';
+import { runAuditTrajectory, runExtractTrajectory } from './lib/trajectory-audit.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -183,6 +188,9 @@ function runChromeDumpDom(htmlContent, { timeoutMs = 25000, windowSize = '1440,9
       '--headless=new',
       '--disable-gpu',
       '--no-sandbox',
+      '--no-first-run',
+      '--no-default-browser-check',
+      `--user-data-dir=${path.join(tmpDir, 'profile')}`,
       `--window-size=${windowSize}`,
       `--virtual-time-budget=${virtualTimeMs}`,
       '--dump-dom',
@@ -196,7 +204,7 @@ function runChromeDumpDom(htmlContent, { timeoutMs = 25000, windowSize = '1440,9
     if (res.error) throw res.error;
     return res.stdout || '';
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 60 }); } catch {}
   }
 }
 
@@ -214,7 +222,10 @@ function runChromeScreenshotFromHtml(htmlContent, outPng, { width = 1440, height
         '--headless=new',
         '--disable-gpu',
         '--no-sandbox',
+        '--no-first-run',
+        '--no-default-browser-check',
         '--hide-scrollbars',
+        `--user-data-dir=${path.join(tmpDir, 'profile')}`,
         `--window-size=${width},${height}`,
         `--virtual-time-budget=${virtualTimeMs}`,
         `--screenshot=${absOut}`,
@@ -228,7 +239,7 @@ function runChromeScreenshotFromHtml(htmlContent, outPng, { width = 1440, height
     }
     return absOut;
   } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    try { fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 4, retryDelay: 60 }); } catch {}
   }
 }
 
@@ -1880,6 +1891,33 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
   return { ...motionBlueprint, jsonPath };
 }
 
+async function cmdDecompileLive() {
+  const urlArg = getFlag('--url', getFlag('--live-url', null));
+  const cdpEndpointArg = getFlag('--cdp-endpoint', null);
+  if (!urlArg && !cdpEndpointArg) {
+    throw new Error('Usage: --decompile-live (--url <urlOrHtmlOrDir> | --cdp-endpoint <http://127.0.0.1:PORT> [--url <targetFilter>]) [--size 1440x900] [--max-selectors 12] --out <dir>');
+  }
+  const sizeStr = getFlag('--size', '1440x900');
+  const [vw, vh] = sizeStr.split('x').map((n) => Math.max(320, Number(n) || 900));
+  const maxSelectors = Math.max(1, Math.min(24, Number(getFlag('--max-selectors', '12')) || 12));
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'stage1-live-decompile')));
+  const result = await runDecompileLive({
+    urlArg,
+    cdpEndpointArg,
+    width: vw,
+    height: vh,
+    maxSelectors,
+    outDir,
+    withStaticServer,
+    findBrowser,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+  console.log(JSON.stringify(result, null, 2));
+}
+
 async function cmdDecompileMotion() {
   const urlArg = getFlag('--url', getFlag('--live-url', null));
   if (!urlArg) throw new Error('Usage: --decompile-motion --url <urlOrHtml> [--size 1440x810] --out <outDir>');
@@ -1905,6 +1943,7 @@ async function cmdDecompile() {
   const spacePath = resolveReferenceInput(spaceArg, harvestFile);
   const colorPath = colorArg ? resolveReferenceInput(colorArg, harvestFile) : spacePath;
   const resolvedLiveUrl = liveUrlFlag || (withMotion ? spaceItem?.liveUrl : null) || null;
+  const withRea = hasFlag('--with-rea');
 
   const spaceStats = await analyzeImageViaChrome(spacePath);
   const colorStats = colorPath === spacePath ? spaceStats : await analyzeImageViaChrome(colorPath);
@@ -2055,6 +2094,25 @@ async function cmdDecompile() {
     visualKeyframePromptBlock,
     overlayPath,
   };
+  if (withRea && resolvedLiveUrl) {
+    try {
+      blueprint.liveDecompile = await runDecompileLive({
+        urlArg: resolvedLiveUrl,
+        width: 1440,
+        height: 900,
+        maxSelectors: 12,
+        outDir: path.join(outDir, 'live-decompile'),
+        withStaticServer,
+        findBrowser,
+        runChromeScreenshotFromHtml,
+        fileToDataUri,
+        escapeHtml,
+        ensureDir,
+      });
+    } catch (err) {
+      blueprint.liveDecompileError = err.message;
+    }
+  }
   const bpPath = path.join(outDir, 'blueprint.json');
   fs.writeFileSync(bpPath, JSON.stringify(blueprint, null, 2), 'utf8');
   console.log(`[DECOMPILE] polarity=${polarity} emptySpace=${Math.round(sk.emptySpaceRatio * 100)}% -> ${bpPath}`);
@@ -2775,7 +2833,7 @@ async function cmdFloorGate() {
   const scrollMotionContractOk = scrollAudit ? scrollAudit.motionContractAudit?.motionContractPass !== false : true;
   const isQuietEditorialVerified =
     runMotion &&
-    idleLoopPolicy === 'forbid' &&
+    (idleLoopPolicy === 'forbid' || idleLoopPolicy === 'ambient') &&
     scrollAudit?.scrollPass === true &&
     Number(scrollAudit?.rScrollCraft ?? 0) >= 85 &&
     scrollAudit?.motionContractAudit?.motionContractPass === true &&
@@ -3128,7 +3186,7 @@ async function cmdAuditScroll() {
         .map((el) => ({ el, rect: el.getBoundingClientRect() }))
         .sort((a, b) => a.rect.top - b.rect.top);
 
-      const plumbSelector = 'header, nav, a, h1, h2, h3, h4, p, figure, img, video, dl, dt, dd, blockquote, button, ul, ol, [data-plumb], .section-kicker, .capture-card, .colophon-brand, .colophon-studio';
+      const plumbSelector = 'header, nav, a, h1, h2, h3, h4, p, figure, img, video, dl, dt, dd, blockquote, button, ul, ol, [data-plumb], .section-kicker, .capture-card, .colophon-brand, .colophon-studio, [data-color-block], .pattern-snake, .pattern-component';
       const beatsInfo = outerBeats.map(({ el, rect }, idx) => {
         const cs = getComputedStyle(el);
         const isStickyTopHero = el.getAttribute('data-ceiling-sticky') === 'top';
@@ -3243,7 +3301,7 @@ async function cmdAuditScroll() {
       // Seam-targeted probes across adjacent beat pairs
       const tolPx = Math.max(8, Math.round(vw * 0.007));
       const declTolPx = Math.max(10, Math.round(vw * 0.009));
-      const fgSelector = 'h1, h2, h3, h4, p, li, dt, dd, a, button, img, video, canvas, svg, figure, blockquote';
+      const fgSelector = 'h1, h2, h3, h4, p, li, dt, dd, a, button, img, video, canvas, svg, figure, blockquote, [data-color-block], .pattern-snake, .pattern-component';
       const seams = [];
       for (let k = 0; k < beatsInfo.length - 1; k++) {
         const upper = beatsInfo[k];
@@ -4829,15 +4887,69 @@ async function cmdFlowBlueprint() {
 
 async function cmdAuditFlow() {
   const targetArg = getFlag('--target');
-  if (!targetArg) throw new Error('Usage: --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--out <dir>] [--strict]');
+  if (!targetArg) throw new Error('Usage: --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--archetype portfolio-immersion|task-tool|technical-manual] [--out <dir>] [--strict]');
   const flowArg = getFlag('--flow', null);
   const profile = getFlag('--profile', 'task-tool');
+  const archetype = getFlag('--archetype', null);
   const strict = hasFlag('--strict');
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'flow-audit')));
   return await runAuditFlow({
     targetArg,
     flowArg,
     profile,
+    archetype,
+    strict,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdExtractTrajectory() {
+  const urlArg = getFlag('--url', getFlag('--live-url', null));
+  const importJsonArg = getFlag('--import-json', null);
+  const shotsDirArg = getFlag('--shots-dir', null);
+  const samples = Math.max(8, Math.min(41, Number(getFlag('--samples', '21')) || 21));
+  const sizeStr = getFlag('--size', '1440x900');
+  const [vw, vh] = sizeStr.split('x').map((n) => Math.max(320, Number(n) || 900));
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'trajectory')));
+  return await runExtractTrajectory({
+    urlArg,
+    importJsonArg,
+    shotsDirArg,
+    samples,
+    width: vw,
+    height: vh,
+    outDir,
+    withStaticServer,
+    withCdpPage,
+    runChromeScreenshotFromHtml,
+    fileToDataUri,
+    escapeHtml,
+    ensureDir,
+  });
+}
+
+async function cmdAuditTrajectory() {
+  const targetArg = getFlag('--target');
+  const referenceArg = getFlag('--reference');
+  const archetype = getFlag('--archetype', 'auto');
+  const samples = Math.max(8, Math.min(41, Number(getFlag('--samples', '21')) || 21));
+  const sizeStr = getFlag('--size', '1440x900');
+  const [vw, vh] = sizeStr.split('x').map((n) => Math.max(320, Number(n) || 900));
+  const strict = hasFlag('--strict');
+  const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'trajectory-diff')));
+  return await runAuditTrajectory({
+    targetArg,
+    referenceArg,
+    archetype,
+    samples,
+    width: vw,
+    height: vh,
     strict,
     outDir,
     withStaticServer,
@@ -4930,8 +5042,11 @@ function cmdInstallSkill() {
     else if (hasFlag('--pick-refs')) await cmdPickRefs();
     else if (hasFlag('--harvest-scroll')) await cmdHarvestScroll();
     else if (hasFlag('--audit-scroll')) await cmdAuditScroll();
+    else if (hasFlag('--extract-trajectory')) await cmdExtractTrajectory();
+    else if (hasFlag('--audit-trajectory')) await cmdAuditTrajectory();
     else if (hasFlag('--keyframe-board')) await cmdKeyframeBoard();
     else if (hasFlag('--optical-diff')) await cmdOpticalDiff();
+    else if (hasFlag('--decompile-live')) await cmdDecompileLive();
     else if (hasFlag('--decompile-motion')) await cmdDecompileMotion();
     else if (hasFlag('--decompile')) await cmdDecompile();
     else if (hasFlag('--floor-gate')) await cmdFloorGate();
@@ -4946,7 +5061,10 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.10.3 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.13.0 Usage:
+  node ceiling-taste.mjs --decompile-live (--url <urlOrHtmlOrDir> | --cdp-endpoint <http://127.0.0.1:PORT> [--url <targetFilter>]) [--size 1440x900] [--max-selectors 12] --out <dir>
+  node ceiling-taste.mjs --extract-trajectory (--url <urlOrHtml> | --import-json <probe.json> [--shots-dir <dir>]) [--samples 21] [--size 1440x900] --out <dir>
+  node ceiling-taste.mjs --audit-trajectory --target <htmlOrDirOrUrl> --reference <trajectory.json> [--archetype auto|portfolio-immersion|task-tool|technical-manual] [--strict] --out <dir>
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
@@ -4954,7 +5072,7 @@ function cmdInstallSkill() {
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-craft --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-interaction --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>
-  node ceiling-taste.mjs --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
+  node ceiling-taste.mjs --audit-flow --target <htmlOrDirOrUrl> [--flow <flow.json>] [--profile task-tool|narrative-funnel] [--archetype portfolio-immersion|task-tool|technical-manual] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-system --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--check-dark] [--strict] --out <dir>
   node ceiling-taste.mjs --harvest [--domain <csv>] [--query <q>] [--source diverse|dark|httpster|deadsimple|minimal|godly|curated|saas|mixed] [--urls <csv>] [--local <dir>] [--count 16] [--serve] [--port 4174] --out <dir>
   node ceiling-taste.mjs --pick-refs --harvest-dir <dir> [--port 4174] [--wait]

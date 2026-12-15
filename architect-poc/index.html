@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mamo Architects — Everything is possible</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="siteHeader">
+    <a href="#hero" class="brand-lockup" aria-label="Mamo Architects 홈으로 이동">
+      <svg class="brand-mark" width="38" height="20" viewBox="0 0 38 20" aria-hidden="true">
+        <rect x="0" y="0" width="5" height="20" fill="currentColor"></rect>
+        <rect x="7" y="4" width="5" height="16" fill="currentColor"></rect>
+        <rect x="14" y="0" width="5" height="20" fill="currentColor"></rect>
+        <rect x="23" y="0" width="5" height="20" fill="currentColor"></rect>
+        <rect x="31" y="6" width="7" height="14" fill="currentColor"></rect>
+      </svg>
+      <span class="brand-name">Mamo Architects</span>
+    </a>
+    <nav class="header-actions" aria-label="스튜디오 기본 탐색">
+      <button type="button" id="openSearchBtn" class="icon-btn" aria-label="프로젝트 아카이브 검색 열기">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+      </button>
+      <button type="button" id="openMenuBtn" class="icon-btn" aria-label="스튜디오 전체 메뉴 열기">
+        <svg width="22" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="mainContent">
+    <div id="stateBanner" class="state-banner" role="status" hidden>
+      <p id="stateBannerText" class="state-banner-text"></p>
+      <button type="button" id="resetStateBtn" class="quiet-link quiet-link-sm">기본 상태로 복귀</button>
+    </div>
+
+    <section id="hero" class="hero-chapter pattern-component" data-mask-reveal="rest">
+      <div class="hero-stage" id="heroStage">
+        <canvas id="heroCinemaCanvas" class="hero-cinema-canvas" data-cinema-reel="arming" data-motion-role="ambient" width="1530" height="680" aria-label="마모 아키텍츠 대표 건축 공간 시네마 릴"></canvas>
+
+        <div class="hero-color-grid" id="heroColorGrid" aria-hidden="true">
+          <div class="bauhaus-cell bc-w1" data-color-block></div>
+          <div class="bauhaus-cell bc-w2" data-color-block></div>
+          <div class="bauhaus-cell bc-w3" data-color-block></div>
+          <div class="bauhaus-cell bc-w4" data-color-block></div>
+          <div class="bauhaus-cell bc-w5" data-color-block></div>
+          <div class="bauhaus-cell bc-w6" data-color-block></div>
+          <div class="bauhaus-cell bc-w7" data-color-block></div>
+          <div class="bauhaus-cell bc-i1" data-color-block></div>
+          <div class="bauhaus-cell bc-i2" data-color-block></div>
+          <div class="bauhaus-cell bc-m1" data-color-block></div>
+          <div class="bauhaus-cell bc-m2" data-color-block></div>
+          <div class="bauhaus-cell bc-m3" data-color-block></div>
+          <div class="bauhaus-cell bc-m4" data-color-block></div>
+          <div class="bauhaus-cell bc-m5" data-color-block></div>
+        </div>
+
+        <div class="hero-stencil-mask" aria-hidden="true">
+          <div class="pattern-gap sg-v1" data-pattern-gap></div>
+          <div class="pattern-gap sg-p1" data-pattern-gap></div>
+          <div class="pattern-gap sg-v2" data-pattern-gap></div>
+          <div class="pattern-gap sg-sp1" data-pattern-gap></div>
+          <div class="pattern-gap sg-sp2" data-pattern-gap></div>
+          <div class="pattern-gap sg-v3" data-pattern-gap></div>
+          <div class="pattern-gap sg-p2" data-pattern-gap></div>
+        </div>
+      </div>
+
+      <div class="editorial-wrap hero-headline-wrap">
+        <h1 class="hero-title" data-display-title>Everything is possible</h1>
+      </div>
+    </section>
+
+    <section id="thinking" class="chapter-section chapter-thinking">
+      <div class="editorial-wrap">
+        <div class="grid-14 thinking-header-row">
+          <div class="col-span-6">
+            <h2 class="chapter-h2">with<br />Collective</h2>
+          </div>
+          <div class="col-start-7 thinking-drum-col">
+            <button type="button" id="drumTriggerBtn" class="drum-trigger-btn" aria-label="건축 핵심 키워드 다음 항목 보기">
+              <span class="words-clip" data-kinetic-drum>
+                <span class="drum-track" id="drumTrack" data-drum-track data-motion-role="ticker">
+                  <span data-kinetic-word data-words="Culture,Consciousness,Conversations,Wisdom,Action,Ambition">Culture</span>
+                  <span>Consciousness</span>
+                  <span>Conversations</span>
+                  <span>Wisdom</span>
+                  <span>Action</span>
+                  <span>Ambition</span>
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <p class="lead-statement">
+          65 years of architectural experience has taught us that nothing great is made alone. Design isn't a solitary process, it's a civic partnership, and the best way to work is together. Together, everything is possible.
+        </p>
+      </div>
+    </section>
+
+    <section id="works" class="chapter-section story-band band-work-showcase">
+      <div class="editorial-wrap">
+        <div class="snake-back snake-works-bar cursor-down" id="workSnakeBack" data-snake-back data-snake-speed="0.14" data-scroll-target="#workSwiper" aria-hidden="true">
+          <div class="snake-cell sw-sea" data-color-block></div>
+          <div class="snake-cell sw-brown" data-color-block></div>
+          <div class="snake-cell sw-yellow" data-color-block></div>
+          <div class="snake-cell sw-crab" data-color-block></div>
+          <div class="snake-cell sw-green" data-color-block></div>
+          <div class="snake-cell sw-salad" data-color-block></div>
+          <div class="pattern-gap sw-gap-l" data-pattern-gap></div>
+          <div class="pattern-gap sw-gap-r" data-pattern-gap></div>
+        </div>
+
+        <figure class="work-swiper swiper-container" id="workSwiper" data-occlusion-front>
+          <div class="work-swiper-track swiper-wrapper" id="workSwiperTrack">
+            <div class="work-slide swiper-slide"><img id="workMainImg" src="assets/hero-pavilion.jpg" alt="성수 목조 파빌리온 전경" class="stage-photo" /></div>
+            <div class="work-slide swiper-slide"><img src="assets/civic-timber-hall.jpg" alt="송도 시빅 홀 광장 파사드" class="stage-photo" /></div>
+            <div class="work-slide swiper-slide"><img src="assets/coastal-museum.jpg" alt="영도 해양 건축 미술관 곡면 아트리움" class="stage-photo" /></div>
+            <div class="work-slide swiper-slide"><img src="assets/courtyard-residence.jpg" alt="경주 중정 레지던스 목조 처마" class="stage-photo" /></div>
+            <div class="work-slide swiper-slide"><img src="assets/basalt-cultural-center.jpg" alt="제주 현무암 문화센터 캔틸레버" class="stage-photo" /></div>
+            <div class="work-slide swiper-slide"><img src="assets/pavilion-truss.jpg" alt="강남 리니어 아트리움 회랑" class="stage-photo" /></div>
+          </div>
+        </figure>
+
+        <div class="work-meta-bar">
+          <span id="workMetaText" class="work-meta-label">성수 목조 파빌리온 · Seoul · 2026</span>
+          <span id="workCounterText" class="work-counter-label">Slide 1 of 6</span>
+        </div>
+
+        <div class="grid-14 manifesto-left-block">
+          <div class="col-span-12">
+            <h2 class="chapter-h2">Architecture is not what we make.<br />It's what we make possible.</h2>
+            <div class="quiet-link-row">
+              <button type="button" id="openActiveMonographBtn" class="quiet-link">View all projects</button>
+              <button type="button" id="nextWorkBtn" class="quiet-link">Next project</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="practice" class="chapter-section chapter-practice">
+      <div class="editorial-wrap grid-14 practice-grid">
+        <div class="col-span-5">
+          <div class="u-monogram cursor-down" id="practiceMonogram" data-snake-back data-snake-speed="0.1" data-scroll-target="#hiwa-story" aria-hidden="true">
+            <div class="bauhaus-cell u-terracotta" data-color-block></div>
+            <div class="pattern-gap u-hollow" data-pattern-gap></div>
+            <div class="bauhaus-cell u-cyan" data-color-block></div>
+            <div class="bauhaus-cell u-sage" data-color-block></div>
+            <div class="pattern-gap u-outer-gap" data-pattern-gap></div>
+            <div class="bauhaus-cell u-gold" data-color-block></div>
+          </div>
+        </div>
+        <div class="col-start-9 col-span-6 practice-copy-col">
+          <div class="practice-subblock">
+            <h2 class="sub-statement-h2">Nothing great is made alone</h2>
+            <p class="prose-copy">
+              Design isn't a process, it's a partnership, and the best way to work is to work together.
+            </p>
+            <button type="button" id="openCultureBtn" class="quiet-link quiet-link-md">Meet the team</button>
+          </div>
+          <div class="practice-subblock">
+            <h2 class="sub-statement-h2">Architecture at the intersection</h2>
+            <p class="prose-copy">
+              We design at the intersection of timber craft, civic memory, and daylight performance to create lasting public ground.
+            </p>
+            <button type="button" id="openApproachBtn" class="quiet-link quiet-link-md">Our approach</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="hiwa-story" class="chapter-section story-band">
+      <div class="editorial-wrap">
+        <div class="grid-14">
+          <div class="col-start-7">
+            <div class="snake-back snake-hiwa cursor-down" id="hiwaSnakeBack" data-snake-back data-snake-speed="0.15" data-scroll-target="#hiwaMediaFront" aria-hidden="true">
+              <div class="bauhaus-cell sh-cobalt" data-color-block></div>
+              <div class="bauhaus-cell sh-forest" data-color-block></div>
+              <div class="pattern-gap sh-gap" data-pattern-gap></div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="story-media-stage story-media-full story-align-left-86" id="hiwaMediaFront" data-occlusion-front>
+          <img src="assets/civic-timber-hall.jpg" alt="송도 시빅 홀 광장 파사드" class="stage-photo" />
+        </figure>
+
+        <div class="story-editorial-caption story-align-left-86">
+          <h3 class="story-headline">
+            송도 시빅 홀은 대칭 목조 포디움과 공공 아트리움 축으로 아시아·태평양 공공건축 대상을 수상했습니다.
+          </h3>
+          <button type="button" class="quiet-link quiet-link-md" data-project-id="civic-timber-hall">Read More</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="coastal-story" class="chapter-section story-band">
+      <div class="editorial-wrap">
+        <div class="grid-14">
+          <div class="col-span-12">
+            <div class="snake-back snake-coastal cursor-down" id="coastalSnakeBack" data-snake-back data-snake-speed="0.16" data-scroll-target="#coastalMediaFront" aria-hidden="true">
+              <div class="bauhaus-cell sc-crab" data-color-block></div>
+              <div class="bauhaus-cell sc-red" data-color-block></div>
+              <div class="pattern-gap sc-gap-1" data-pattern-gap></div>
+              <div class="bauhaus-cell sc-green" data-color-block></div>
+              <div class="bauhaus-cell sc-yellow" data-color-block></div>
+              <div class="bauhaus-cell sc-beige" data-color-block></div>
+              <div class="bauhaus-cell sc-burgundy" data-color-block></div>
+              <div class="pattern-gap sc-gap-2" data-pattern-gap></div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="story-media-stage story-media-right story-align-right-73" id="coastalMediaFront" data-occlusion-front>
+          <img src="assets/coastal-museum.jpg" alt="영도 해양 건축 미술관 곡면 아트리움" class="stage-photo" />
+        </figure>
+
+        <div class="story-editorial-caption story-align-right-73">
+          <h3 class="story-headline">
+            대지와 바다를 잇는 영도 해양 미술관은 내진 셸 구조와 자연 채광으로 해안 건축의 새로운 기준을 세웠습니다.
+          </h3>
+          <button type="button" id="stageMonographBtn" class="quiet-link quiet-link-md" data-project-id="coastal-museum">View Project</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="courtyard-story" class="chapter-section story-band">
+      <div class="editorial-wrap">
+        <div class="grid-14">
+          <div class="col-span-7">
+            <div class="snake-back snake-courtyard cursor-down" id="courtyardSnakeBack" data-snake-back data-snake-speed="0.15" data-scroll-target="#courtyardMediaFront" aria-hidden="true">
+              <div class="bauhaus-cell sy-cyan" data-color-block></div>
+              <div class="bauhaus-cell sy-rose" data-color-block></div>
+              <div class="pattern-gap sy-gap" data-pattern-gap></div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="story-media-stage story-media-left story-align-left-86" id="courtyardMediaFront" data-occlusion-front>
+          <img src="assets/courtyard-residence.jpg" alt="경주 중정 레지던스 목조 처마" class="stage-photo" />
+        </figure>
+
+        <div class="story-editorial-caption story-align-left-86">
+          <h3 class="story-headline">
+            오래된 나무가 머무는 대지의 호흡 — 경주 중정 레지던스를 함께 설계한 장인들과의 현장 대화입니다.
+          </h3>
+          <button type="button" id="openStoryTimberBtn" class="quiet-link quiet-link-md" data-project-id="courtyard-residence">Read More</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="carbon-story" class="chapter-section story-band">
+      <div class="editorial-wrap">
+        <div class="grid-14">
+          <div class="col-span-12">
+            <div class="snake-back snake-carbon cursor-down" id="carbonSnakeBack" data-snake-back data-snake-speed="0.14" data-scroll-target="#carbonMediaFront" aria-hidden="true">
+              <div class="bauhaus-cell sb-beige-l" data-color-block></div>
+              <div class="bauhaus-cell sb-violet" data-color-block></div>
+              <div class="bauhaus-cell sb-yellow" data-color-block></div>
+              <div class="bauhaus-cell sb-crab" data-color-block></div>
+              <div class="bauhaus-cell sb-sea" data-color-block></div>
+              <div class="bauhaus-cell sb-beige-r" data-color-block></div>
+              <div class="pattern-gap sb-gap" data-pattern-gap></div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="story-media-stage story-media-center story-align-right-73" id="carbonMediaFront" data-occlusion-front>
+          <img src="assets/basalt-cultural-center.jpg" alt="제주 현무암 문화센터 캔틸레버" class="stage-photo" />
+        </figure>
+
+        <div class="story-editorial-caption story-align-right-73">
+          <h3 class="story-headline">
+            우리 스튜디오의 저탄소 목구조 가이드가 모든 신축 프로젝트의 내재 탄소를 어떻게 낮추는지 확인하세요.
+          </h3>
+          <button type="button" class="quiet-link quiet-link-md" data-project-id="basalt-cultural-center">Read More</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="insights" class="chapter-section chapter-insights">
+      <div class="editorial-wrap">
+        <div class="inbox-block">
+          <h2 class="statement-60">Good news in your Inbox</h2>
+          <button type="button" id="openSubscribeBtn" class="quiet-link quiet-link-display">Subscribe</button>
+        </div>
+
+        <div class="grid-14 arch-insights-grid">
+          <div class="col-span-5">
+            <div class="arch-monogram cursor-down" id="insightsArchMonogram" data-snake-back data-snake-speed="0.1" data-scroll-target="#siteFooter" aria-hidden="true">
+              <div class="bauhaus-cell am-rose" data-color-block></div>
+              <div class="bauhaus-cell am-burgundy" data-color-block></div>
+              <div class="pattern-gap am-arch-gap" data-pattern-gap></div>
+              <div class="bauhaus-cell am-cerulean" data-color-block></div>
+              <div class="bauhaus-cell am-gold" data-color-block></div>
+              <div class="pattern-gap am-outer-gap" data-pattern-gap></div>
+            </div>
+          </div>
+
+          <div class="col-start-9 col-span-6 insights-col-wrap" id="insightsGrid">
+            <div class="insights-swiper" id="insightsSwiper" aria-label="스튜디오 인사이트 수직 캐러셀">
+              <div class="insights-swiper-track" id="insightsSwiperTrack">
+                <article class="insight-card" data-insight-slide="0">
+                  <button type="button" class="insight-card-trigger" data-project-id="pavilion-truss" aria-label="강남 리니어 아트리움 트러스 연구 보기">
+                    <img src="assets/pavilion-truss.jpg" alt="리니어 천창 아트리움 회랑" class="insight-thumb" />
+                    <span class="insight-title">Modular Glulam Span — An enduring linear heritage</span>
+                    <span class="insight-excerpt">장스팬 목조 루버 간격 조율로 직사광선을 걸러내는 구축 연구입니다.</span>
+                  </button>
+                </article>
+                <article class="insight-card" data-insight-slide="1">
+                  <button type="button" class="insight-card-trigger" data-project-id="stadium-canopy" aria-label="스튜디오 도면 목업 테이블 아카이브 보기">
+                    <img src="assets/stadium-canopy.jpg" alt="스튜디오 건축 도면 검토 테이블" class="insight-thumb" />
+                    <span class="insight-title">Architectural Drafting Monograph receives Citation</span>
+                    <span class="insight-excerpt">구조 엔지니어와 시공사, 재료 장인의 통합 도면 프로세스 기록입니다.</span>
+                  </button>
+                </article>
+                <article class="insight-card" data-insight-slide="2">
+                  <button type="button" class="insight-card-trigger" data-project-id="hero-pavilion" aria-label="성수 목조 파빌리온 광장 연구 보기">
+                    <img src="assets/hero-pavilion.jpg" alt="성수 목조 파빌리온 아트리움" class="insight-thumb" />
+                    <span class="insight-title">Adaptive reuse: turning civic ground into shared timber space</span>
+                    <span class="insight-excerpt">산업 지구 유휴 부지를 열린 목구조 광장으로 전환한 사례입니다.</span>
+                  </button>
+                </article>
+                <article class="insight-card" data-insight-slide="3">
+                  <button type="button" class="insight-card-trigger" data-project-id="civic-timber-hall" aria-label="송도 시빅 홀 포디움 연구 보기">
+                    <img src="assets/civic-timber-hall.jpg" alt="송도 시빅 홀 광장" class="insight-thumb" />
+                    <span class="insight-title">Civic Podiums &amp; the evolution of regional public halls</span>
+                    <span class="insight-excerpt">해풍을 다스리는 대칭 비례 매스와 보행 축 연구입니다.</span>
+                  </button>
+                </article>
+                <article class="insight-card" data-insight-slide="4">
+                  <button type="button" class="insight-card-trigger" data-project-id="coastal-museum" aria-label="영도 해양 미술관 채광 연구 보기">
+                    <img src="assets/coastal-museum.jpg" alt="영도 해양 미술관" class="insight-thumb" />
+                    <span class="insight-title">Daylight shells along coastal seismic boundaries</span>
+                    <span class="insight-excerpt">시간대마다 변하는 바다의 확산광을 실내 바닥면까지 들였습니다.</span>
+                  </button>
+                </article>
+                <article class="insight-card" data-insight-slide="5">
+                  <button type="button" class="insight-card-trigger" data-project-id="basalt-cultural-center" aria-label="제주 현무암 문화센터 탄소 연구 보기">
+                    <img src="assets/basalt-cultural-center.jpg" alt="제주 현무암 문화센터" class="insight-thumb" />
+                    <span class="insight-title">Go Zero: Reducing embodied carbon across cantilevers</span>
+                    <span class="insight-excerpt">현지 석재 기단과 저탄소 강-목 하이브리드 구조 가이드입니다.</span>
+                  </button>
+                </article>
+              </div>
+            </div>
+            <div class="insights-controls">
+              <div class="insights-control-links">
+                <button type="button" id="insightsPrevBtn" class="quiet-link quiet-link-sm">Previous insight</button>
+                <button type="button" id="insightsNextBtn" class="quiet-link quiet-link-sm">Next insight</button>
+              </div>
+              <span id="insightsCounterText" class="work-counter-label">Essay 1 of 6</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="siteFooter">
+    <div class="editorial-wrap">
+      <div class="recognition-band">
+        <h2 class="recognition-65">Named one of Asia-Pacific's most innovative architectural practices for civic timber design.</h2>
+      </div>
+
+      <div class="grid-14 footer-split-top">
+        <div class="col-span-8">
+          <div class="footer-neutral-bar" aria-hidden="true"></div>
+        </div>
+        <div class="col-start-9 col-span-6 footer-follow-col">
+          <span class="footer-heading">Follow</span>
+          <button type="button" id="openArchiveBtn" class="quiet-link quiet-link-md">Architectural Archive</button>
+          <button type="button" id="openContactInfoBtn" class="quiet-link quiet-link-md">Subscribe for updates</button>
+          <button type="button" id="backTopBtn" class="quiet-link quiet-link-md">Return to Top</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bookend-grid" aria-hidden="true">
+      <div class="fb-block fb-c1"></div>
+      <div class="fb-block fb-c2"></div>
+      <div class="fb-block fb-c3"></div>
+      <div class="fb-block fb-c4"></div>
+      <div class="fb-block fb-c5"></div>
+      <div class="fb-block fb-c6"></div>
+      <div class="fb-colophon">
+        <span>Mamo Architects · 412 Seongsu-iro, Seoul</span>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="studioMenuDialog" class="studio-dialog studio-dialog-curtain" aria-labelledby="menuDialogTitle">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="menuDialogTitle" class="dialog-title">Mamo Architects Navigation</h2>
+        <button type="button" class="icon-btn dialog-close-btn" data-close-dialog="studioMenuDialog" aria-label="스튜디오 메뉴 닫기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <line x1="5" y1="5" x2="19" y2="19"></line>
+            <line x1="19" y1="5" x2="5" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="menu-curtain-body">
+        <div class="menu-tools-column">
+          <div class="menu-for-pattern" aria-hidden="true">
+            <div class="mfp-cobalt"></div>
+            <div class="mfp-rose"></div>
+            <div class="mfp-gold"></div>
+          </div>
+          <p class="dialog-sublabel">Studio Reading Controls</p>
+          <div class="dialog-action-group">
+            <button type="button" id="themeToggleBtn" class="dialog-action-btn">화면 모드 전환 (Light / Dark)</button>
+            <button type="button" id="openSearchFromMenuBtn" class="dialog-action-btn">프로젝트 인덱스 열기</button>
+          </div>
+          <p class="dialog-sublabel">Interface State Inspection</p>
+          <div class="dialog-action-group">
+            <button type="button" class="dialog-action-btn" data-set-state="default">Default</button>
+            <button type="button" class="dialog-action-btn" data-set-state="loading">Loading</button>
+            <button type="button" class="dialog-action-btn" data-set-state="empty">Empty</button>
+            <button type="button" class="dialog-action-btn" data-set-state="error">Error</button>
+          </div>
+        </div>
+        <div class="menu-nav-column">
+          <div class="menu-primary-nav">
+            <a href="#works" class="menu-nav-item menu-nav-primary" data-jump-close>Work</a>
+            <a href="#practice" class="menu-nav-item menu-nav-primary" data-jump-close>Practice</a>
+            <a href="#courtyard-story" class="menu-nav-item menu-nav-primary" data-jump-close>People</a>
+          </div>
+          <div class="menu-secondary-nav">
+            <a href="#thinking" class="menu-nav-item menu-nav-secondary" data-jump-close>News</a>
+            <a href="#insights" class="menu-nav-item menu-nav-secondary" data-jump-close>Perspectives</a>
+            <a href="#carbon-story" class="menu-nav-item menu-nav-secondary" data-jump-close>Careers</a>
+            <a href="#siteFooter" class="menu-nav-item menu-nav-secondary" data-jump-close>Contact</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="monographDialog" class="studio-dialog studio-dialog-wide" aria-labelledby="monographTitle">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="monographTitle" class="dialog-title">Project Monograph</h2>
+        <button type="button" class="icon-btn dialog-close-btn" data-close-dialog="monographDialog" aria-label="모노그래프 닫기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <line x1="5" y1="5" x2="19" y2="19"></line>
+            <line x1="19" y1="5" x2="5" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="monograph-body">
+        <img id="monographImg" src="assets/hero-pavilion.jpg" alt="" class="monograph-hero-img" />
+        <div class="monograph-specs">
+          <p id="monographMeta" class="dialog-sublabel"></p>
+          <p id="monographDesc" class="monograph-desc"></p>
+          <dl class="monograph-dl">
+            <div class="monograph-dl-row"><dt>구조 시스템</dt><dd id="monographStructure">-</dd></div>
+            <div class="monograph-dl-row"><dt>연면적</dt><dd id="monographArea">-</dd></div>
+            <div class="monograph-dl-row"><dt>위치 및 준공</dt><dd id="monographLocation">-</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="searchDialog" class="studio-dialog" aria-labelledby="searchDialogTitle">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="searchDialogTitle" class="dialog-title">Architectural Index</h2>
+        <button type="button" class="icon-btn dialog-close-btn" data-close-dialog="searchDialog" aria-label="프로젝트 인덱스 닫기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <line x1="5" y1="5" x2="19" y2="19"></line>
+            <line x1="19" y1="5" x2="5" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="search-controls">
+        <label for="archiveFilterInput" class="dialog-sublabel">프로젝트명 또는 지역 검색</label>
+        <input type="search" id="archiveFilterInput" class="input" placeholder="예: Timber, Jeju, Seoul" />
+      </div>
+      <div id="archiveResultsList" class="archive-results-list"></div>
+    </div>
+  </dialog>
+
+  <dialog id="subscribeDialog" class="studio-dialog" aria-labelledby="subscribeTitle">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="subscribeTitle" class="dialog-title">Studio Dispatches</h2>
+        <button type="button" class="icon-btn dialog-close-btn" data-close-dialog="subscribeDialog" aria-label="구독 창 닫기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">
+            <line x1="5" y1="5" x2="19" y2="19"></line>
+            <line x1="19" y1="5" x2="5" y2="19"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="subscribeForm" class="subscribe-form" novalidate>
+        <label for="subscribeEmail" class="dialog-sublabel">이메일 주소</label>
+        <input type="email" id="subscribeEmail" class="input" required aria-required="true" placeholder="name@practice.org" />
+        <p id="subscribeFeedback" class="subscribe-feedback" role="status"></p>
+        <button type="submit" id="subscribeSubmitBtn" class="dialog-action-btn dialog-submit-btn">구독 신청</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

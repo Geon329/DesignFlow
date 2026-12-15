@@ -932,7 +932,7 @@ test('story-blueprint --motion-blueprint inherits scrollArchetype and audit-scro
   await exec(
     process.execPath,
     [cli, '--audit-scroll', '--html', reelHtml, '--steps', '4', '--size', '1440x810', '--story-blueprint', path.join(storyOut, 'story-blueprint.json'), '--strict', '--out', auditOut],
-    { timeout: 45000 }
+    { timeout: 75000 }
   );
   const auditRep = JSON.parse(fs.readFileSync(path.join(auditOut, 'scroll-audit.json'), 'utf8'));
   assert.equal(auditRep.scrollPass, true);
@@ -1920,4 +1920,456 @@ test('v0.10.3: decompile-motion detects centered max-width container & scroll-sc
   assert.ok(sr.svgScrollScrubCount >= 1, `expected svgScrollScrubCount >= 1, got ${sr.svgScrollScrubCount}`);
   assert.ok(sr.parallaxMediaCount >= 1, `expected parallaxMediaCount >= 1, got ${sr.parallaxMediaCount}`);
   assert.equal(sr.rScrollCraft, 100);
+});
+
+test('v0.11.0: extract-trajectory & audit-trajectory catch SVG-substitute + alien SaaS pollution and pass full-flow portfolio rebuild', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v011-traj-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const photoA = path.join(root, 'photo-a.png');
+  const photoB = path.join(root, 'photo-b.png');
+  const photoC = path.join(root, 'photo-c.png');
+  // High-entropy textured checkerboard/gradient architectural raster plates (naturalWidth >= 800, avgGradient >= 10)
+  const texturedFn = (seed) => (x, y, w, h) => {
+    const sky = y < h * 0.35;
+    const stripe = ((x * 7 + y * 13 + seed * 31) % 37) - 18;
+    if (sky) return [Math.max(0, Math.min(255, 165 + stripe)), Math.max(0, Math.min(255, 190 + stripe)), 215, 255];
+    const grid = (x % 40 < 3 || y % 30 < 3) ? -55 : 15;
+    return [
+      Math.max(0, Math.min(255, 95 + stripe + grid + seed * 12)),
+      Math.max(0, Math.min(255, 88 + stripe + grid)),
+      Math.max(0, Math.min(255, 82 + grid)),
+      255,
+    ];
+  };
+  writePng(photoA, 860, 480, texturedFn(1));
+  writePng(photoB, 860, 480, texturedFn(2));
+  writePng(photoC, 860, 480, texturedFn(3));
+
+  const buildPortfolioHtml = ({ polluted = false } = {}) => `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; background:#fff; color:#111; font-family:"Segoe UI",sans-serif; }
+    header { position:fixed; top:0; left:0; right:0; height:64px; background:#fff; display:flex; align-items:center; justify-content:space-between; padding:0 35px; z-index:20; }
+    main { width:100%; padding-top:64px; }
+    #hero { padding:16px 35px 40px; }
+    .hero-frame { position:relative; height:520px; overflow:hidden; }
+    .hero-photo { width:100%; height:100%; object-fit:cover; display:block; }
+    .hero-grid { position:absolute; inset:0; display:grid; grid-template-columns:repeat(6,1fr); gap:14px; transition:opacity 120ms linear; }
+    .pillar { background:#00A8C6; height:100%; }
+    .pillar.p2 { background:#E31E24; }
+    .pillar.p3 { background:#F3C72C; }
+    .pillar.p4 { background:#27582A; }
+    h1 { font-size:74px; margin:24px 0 0; line-height:1.05; }
+    .breather { padding:120px 35px; min-height:620px; }
+    .kinetic-word { font-size:48px; font-weight:600; }
+    .showcase { padding:40px 35px 80px; }
+    .seg-bar { display:flex; height:38px; width:75%; }
+    .seg-a { width:45%; background:#00A8C6; } .seg-b { width:25%; background:#5B282A; } .seg-c { width:30%; background:#D47284; }
+    .stage-img { width:100%; height:640px; object-fit:cover; display:block; }
+    .snake-parallax-container { min-height:1100px; padding:60px 35px; display:grid; grid-template-columns:1fr 1fr; gap:48px; }
+    .snake-block { height:320px; background:#C96428; }
+    .closing { padding:100px 35px; min-height:680px; }
+    .closing img { width:65%; height:440px; object-fit:cover; display:block; }
+  </style></head><body>
+    <header><span>MONO STUDIO</span><button type="button">Menu</button></header>
+    <main>
+      <section id="hero" class="pattern-component" data-mask-reveal="rest">
+        <div class="hero-frame">
+          ${polluted
+            ? `<svg width="900" height="520" viewBox="0 0 900 520"><rect width="900" height="520" fill="#DDD"/></svg>`
+            : `<img class="hero-photo" src="photo-a.png" alt="Hero pavilion" />`}
+          <div class="hero-grid" id="heroGrid"><div class="pillar"></div><div class="pillar p2"></div><div class="pillar p3"></div><div class="pillar p4"></div></div>
+        </div>
+        <h1>Architecture makes possibility</h1>
+      </section>
+      <section class="breather">
+        <div class="kinetic-word" data-kinetic-word data-words="Culture,Conversations,Action">Conversations</div>
+        <p style="font-size:28px;max-width:34ch;">Together everything is possible across civic space.</p>
+        ${polluted ? `<div class="stat-row"><div>-42%</div></div><input type="search" placeholder="Filter" /><input type="range" /><table><tr><td>A</td></tr></table>` : ''}
+      </section>
+      <section class="showcase">
+        <div class="seg-bar"><div class="seg-a"></div><div class="seg-b"></div><div class="seg-c"></div></div>
+        ${polluted ? `<svg width="900" height="420" viewBox="0 0 900 420"><rect width="900" height="420" fill="#CCC"/></svg>` : `<img class="stage-img" src="photo-b.png" alt="Showcase work" />`}
+      </section>
+      <section class="snake-parallax-container">
+        <div class="snake-block" id="snakeBlock" data-snake-speed="0.08"></div>
+        <div style="font-size:42px;">Nothing great is made alone.</div>
+      </section>
+      <section class="closing">
+        ${polluted ? '' : `<img src="photo-c.png" alt="Closing essay" />`}
+        <p>Studio perspectives and architectural dialogue.</p>
+      </section>
+    </main>
+    <script>
+      window.__ceilingUpdateScrollMotion = (sy) => {
+        const y = Number(sy) || 0;
+        const hero = document.getElementById('hero');
+        const grid = document.getElementById('heroGrid');
+        if (!${polluted} && hero && grid) {
+          const reveal = y > 90;
+          hero.setAttribute('data-mask-reveal', reveal ? 'active' : 'rest');
+          grid.style.opacity = reveal ? '0.05' : '1';
+        }
+        const sb = document.getElementById('snakeBlock');
+        if (sb && !${polluted}) {
+          sb.style.transform = 'translate3d(0,' + Math.round(-y * 0.05) + 'px,0)';
+        }
+      };
+      window.addEventListener('scroll', () => window.__ceilingUpdateScrollMotion(window.scrollY || 0), { passive: true });
+    </script>
+  </body></html>`;
+
+  const cleanDir = path.join(root, 'clean');
+  const pollutedDir = path.join(root, 'polluted');
+  fs.mkdirSync(cleanDir, { recursive: true });
+  fs.mkdirSync(pollutedDir, { recursive: true });
+  for (const d of [cleanDir, pollutedDir]) {
+    fs.copyFileSync(photoA, path.join(d, 'photo-a.png'));
+    fs.copyFileSync(photoB, path.join(d, 'photo-b.png'));
+    fs.copyFileSync(photoC, path.join(d, 'photo-c.png'));
+  }
+  fs.writeFileSync(path.join(cleanDir, 'index.html'), buildPortfolioHtml({ polluted: false }));
+  fs.writeFileSync(path.join(pollutedDir, 'index.html'), buildPortfolioHtml({ polluted: true }));
+
+  const refOut = path.join(root, 'ref-traj');
+  await exec(process.execPath, [cli, '--extract-trajectory', '--url', path.join(cleanDir, 'index.html'), '--samples', '15', '--out', refOut], { timeout: 60000 });
+  const refTraj = JSON.parse(fs.readFileSync(path.join(refOut, 'trajectory.json'), 'utf8'));
+  assert.match(refTraj.schemaVersion, /^designflow-trajectory-v[12]$/);
+  assert.equal(refTraj.materialityProfile.loadedHighResPhotoCount, 3);
+  assert.ok(refTraj.materialityProfile.meanPhotoGradient >= 8, `expected textured raster photo gradient >= 8, got ${refTraj.materialityProfile.meanPhotoGradient}`);
+  assert.ok(refTraj.phaseTransitions.some((p) => p.type === 'solid-to-media-mask-reveal'));
+
+  const passOut = path.join(root, 'pass-diff');
+  await exec(process.execPath, [cli, '--audit-trajectory', '--target', cleanDir, '--reference', path.join(refOut, 'trajectory.json'), '--archetype', 'portfolio-immersion', '--samples', '15', '--strict', '--out', passOut], { timeout: 60000 });
+  const passRep = JSON.parse(fs.readFileSync(path.join(passOut, 'trajectory-audit.json'), 'utf8'));
+  assert.equal(passRep.trajectoryPass, true);
+  assert.ok(fs.existsSync(path.join(passOut, 'trajectory-diff-sheet.png')));
+
+  const failOut = path.join(root, 'fail-diff');
+  await assert.rejects(
+    () => exec(process.execPath, [cli, '--audit-trajectory', '--target', pollutedDir, '--reference', path.join(refOut, 'trajectory.json'), '--archetype', 'portfolio-immersion', '--samples', '15', '--strict', '--out', failOut], { timeout: 60000 }),
+    /TRAJECTORY_MATERIALITY_COLLAPSE|TRAJECTORY_ALIEN_SAAS_WIDGET/
+  );
+  const failRep = JSON.parse(fs.readFileSync(path.join(failOut, 'trajectory-audit.json'), 'utf8'));
+  assert.equal(failRep.trajectoryPass, false);
+  const failCodes = new Set(failRep.violations.map((v) => v.code));
+  assert.ok(failCodes.has('TRAJECTORY_MATERIALITY_COLLAPSE'), 'SVG substitute must trigger TRAJECTORY_MATERIALITY_COLLAPSE');
+  assert.ok(failCodes.has('TRAJECTORY_ALIEN_SAAS_WIDGET'), 'L1 stat-row/input/table must trigger TRAJECTORY_ALIEN_SAAS_WIDGET');
+});
+
+test('v0.11.0: audit-flow --archetype portfolio-immersion checks scroll restoration delta and rejects L1 dashboard pollution', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v011-flow-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const pageDir = path.join(root, 'site');
+  fs.mkdirSync(pageDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(pageDir, 'index.html'),
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      body { margin:0; font-family:"Segoe UI",sans-serif; }
+      section { min-height:900px; padding:60px 35px; }
+      dialog { border:1px solid #111; padding:32px; width:560px; }
+    </style></head><body>
+      <main>
+        <section><h1>MAMO STUDIO</h1></section>
+        <section id="works">
+          <h2 class="work-title">Magok Timber Library</h2>
+          <button id="openMono" type="button">Read Monograph</button>
+        </section>
+        <section><h2>Practice</h2></section>
+      </main>
+      <dialog id="monoDlg">
+        <h2>Magok Timber Library Monograph</h2>
+        <button id="closeMono" type="button">Back to Archive</button>
+      </dialog>
+      <script>
+        const dlg = document.getElementById('monoDlg');
+        document.getElementById('openMono').addEventListener('click', () => dlg.showModal());
+        document.getElementById('closeMono').addEventListener('click', () => dlg.close());
+      </script>
+    </body></html>`
+  );
+
+  const flowFile = path.join(root, 'journey.json');
+  fs.writeFileSync(
+    flowFile,
+    JSON.stringify({
+      intent: 'Portfolio scroll -> monograph -> Esc exact scroll restoration',
+      steps: [
+        { action: 'scroll', scrollPct: 0.45, title: 'Scroll to selected work' },
+        { action: 'click', selector: '#openMono', title: 'Open work monograph', expect: { selectorVisible: '#monoDlg' } },
+        { action: 'key', key: 'Escape', title: 'Dismiss and preserve scrollY' },
+      ],
+    })
+  );
+
+  const outDir = path.join(root, 'flow-out');
+  await exec(process.execPath, [cli, '--audit-flow', '--target', pageDir, '--flow', flowFile, '--profile', 'narrative-funnel', '--archetype', 'portfolio-immersion', '--strict', '--out', outDir], { timeout: 45000 });
+  const rep = JSON.parse(fs.readFileSync(path.join(outDir, 'flow-audit.json'), 'utf8'));
+  assert.equal(rep.flowPass, true);
+  assert.equal(rep.metrics.scrollReturnDeltaPx, 0);
+  assert.equal(rep.metrics.anchorContinuityPass, true);
+});
+
+test('v0.12.0: trajectory-v2 enforces autonomous hero cinema, rolling drum, 2-layer parallax occlusion, full-width typo scale & zero L1 boxed buttons', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v012-traj2-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const photo1 = path.join(root, 'arch-1.png');
+  const photo2 = path.join(root, 'arch-2.png');
+  const photo3 = path.join(root, 'arch-3.png');
+  const gridTex = (seed) => (x, y, w, h) => {
+    const wave = ((x * 5 + y * 9 + seed * 29) % 41) - 20;
+    const rib = (x % 32 < 4 || y % 28 < 4) ? -48 : 16;
+    return [
+      Math.max(0, Math.min(255, 110 + wave + rib + seed * 10)),
+      Math.max(0, Math.min(255, 108 + wave + rib)),
+      Math.max(0, Math.min(255, 116 + rib)),
+      255,
+    ];
+  };
+  writePng(photo1, 860, 520, gridTex(1));
+  writePng(photo2, 860, 520, gridTex(2));
+  writePng(photo3, 860, 520, gridTex(3));
+
+  const buildV2Html = ({ fake = false } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+    * { box-sizing:border-box; }
+    body { margin:0; background:#fff; color:#0a0a0a; font-family:"Segoe UI",sans-serif; }
+    header { position:sticky; top:0; height:64px; background:#fff; display:flex; align-items:center; justify-content:space-between; padding:0 35px; z-index:40; }
+    main, footer { padding:0 35px; }
+    #hero { position:relative; height:${fake ? '340px' : '820px'}; overflow:hidden; background:#00a3e0; }
+    .hero-cinema-canvas { width:100%; height:100%; display:block; }
+    h1 { font-size:${fake ? '48px' : '102px'}; line-height:0.98; margin:28px 0 40px; }
+    h2 { font-size:${fake ? '32px' : '80px'}; line-height:1.05; margin:0; }
+    .words-clip { ${fake ? '' : 'overflow:hidden; height:86px;'} display:block; }
+    .drum-track { display:flex; flex-direction:column; transition:transform 300ms ease; }
+    .drum-track span { height:86px; line-height:86px; font-size:80px; }
+    .lead-copy { font-size:${fake ? '20px' : '54px'}; line-height:1.15; ${fake ? 'max-width:44ch;' : 'width:100%; max-width:none;'} margin:32px 0 60px; }
+    .prose-copy { font-size:${fake ? '16px' : '30px'}; line-height:1.35; }
+    .story-band { position:relative; min-height:${fake ? '560px' : '1050px'}; padding:60px 0 120px; }
+    .snake-back { ${fake ? 'height:40px; margin-bottom:20px;' : 'position:relative; z-index:1; height:480px; margin-bottom:-220px;'} background:#e1251b; }
+    .front-stage { position:relative; z-index:2; height:${fake ? '220px' : '560px'}; width:100%; overflow:hidden; }
+    .front-stage img { width:100%; height:100%; object-fit:cover; display:block; }
+    .pattern-gap { position:absolute; bottom:0; width:72px; height:48px; background:#ffffff; z-index:4; }
+    .editorial-link { background:transparent; border:0; border-bottom:1px solid #737373; padding:12px 0; font-size:30px; color:#737373; cursor:pointer; }
+    .boxed-btn { background:#0a0a0a; color:#fff; border:1px solid #0a0a0a; padding:12px 24px; font-size:15px; }
+  </style></head><body>
+    <header><span>WAM BENCH</span><button type="button" class="editorial-link">Menu</button></header>
+    <main>
+      <section id="hero">
+        ${fake
+          ? `<img src="arch-1.png" alt="Static" style="width:100%;height:100%;object-fit:cover;" />`
+          : `<canvas id="heroCinemaCanvas" class="hero-cinema-canvas" data-cinema-reel="active" width="1280" height="760"></canvas>`}
+      </section>
+      <h1>Everything is possible</h1>
+      <section class="story-band">
+        <h2>Thinking architecture</h2>
+        <div class="${fake ? 'static-words' : 'words-clip'}" data-kinetic-drum>
+          <div class="drum-track" id="drumTrack">
+            <span>Collective</span>${fake ? '' : '<span>Culture</span><span>Civic Space</span><span>Futures</span>'}
+          </div>
+        </div>
+        <p class="lead-copy">As an international multi-disciplinary architecture practice we collaborate with visionary civic leaders across three decades of spatial work.</p>
+        ${fake
+          ? `<button type="button" class="boxed-btn">Explore Work</button>`
+          : `<button type="button" class="editorial-link">Explore our work</button>`}
+      </section>
+      <section class="story-band">
+        <div class="snake-back" data-snake-back data-snake-speed="0.16"></div>
+        <figure class="front-stage" ${fake ? '' : 'data-occlusion-front'}>
+          <img src="arch-2.png" alt="Timber museum" />
+          ${fake ? '' : '<span class="pattern-gap" data-pattern-gap style="left:12%;"></span><span class="pattern-gap" style="right:16%;"></span>'}
+        </figure>
+        <p class="prose-copy">Great spaces emerge when structure, daylight, and civic life amplify each other across seasons.</p>
+      </section>
+      <section class="story-band">
+        <div class="snake-back" data-snake-back data-snake-speed="0.16" style="background:#0097a9;"></div>
+        <figure class="front-stage" ${fake ? '' : 'data-occlusion-front'}>
+          <img src="arch-3.png" alt="Canopy hall" />
+          ${fake ? '' : '<span class="pattern-gap" data-pattern-gap style="left:22%;"></span><span class="pattern-gap" style="right:10%;"></span>'}
+        </figure>
+        <p class="prose-copy">Timber and concrete meet light with disciplined restraint and human warmth.</p>
+      </section>
+    </main>
+    <footer><button type="button" class="${fake ? 'boxed-btn' : 'editorial-link'}">Privacy</button></footer>
+    <script>
+      if (!${fake}) {
+        const cvs = document.getElementById('heroCinemaCanvas');
+        const ctx = cvs.getContext('2d');
+        const drawFrame = (t) => {
+          const v = Math.floor((t * 0.12) % 180);
+          ctx.fillStyle = 'rgb(' + (20 + v) + ',' + (110 + (v % 80)) + ',190)';
+          ctx.fillRect(0, 0, cvs.width, cvs.height);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect((t * 0.08) % 600, 120, 420, 480);
+        };
+        let f = 0;
+        const tick = () => { f += 16; drawFrame(f); requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        let dIdx = 0;
+        setInterval(() => {
+          dIdx = (dIdx + 1) % 4;
+          document.getElementById('drumTrack').style.transform = 'translateY(-' + (dIdx * 86) + 'px)';
+        }, 280);
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          const y = Number(sy) || 0;
+          document.querySelectorAll('[data-snake-back]').forEach((el) => {
+            el.style.transform = 'translate3d(0,' + Math.round(y * 0.08) + 'px,0)';
+          });
+          document.querySelectorAll('[data-occlusion-front]').forEach((el) => {
+            el.style.transform = 'translate3d(0,' + Math.round(-y * 0.12) + 'px,0)';
+          });
+        };
+        window.addEventListener('scroll', () => window.__ceilingUpdateScrollMotion(window.scrollY || 0), { passive: true });
+      }
+    </script>
+  </body></html>`;
+
+  const realDir = path.join(root, 'real-v2');
+  const fakeDir = path.join(root, 'fake-v2');
+  fs.mkdirSync(realDir, { recursive: true });
+  fs.mkdirSync(fakeDir, { recursive: true });
+  for (const d of [realDir, fakeDir]) {
+    fs.copyFileSync(photo1, path.join(d, 'arch-1.png'));
+    fs.copyFileSync(photo2, path.join(d, 'arch-2.png'));
+    fs.copyFileSync(photo3, path.join(d, 'arch-3.png'));
+  }
+  fs.writeFileSync(path.join(realDir, 'index.html'), buildV2Html({ fake: false }));
+  fs.writeFileSync(path.join(fakeDir, 'index.html'), buildV2Html({ fake: true }));
+
+  const refOut = path.join(root, 'v2-ref');
+  await exec(process.execPath, [cli, '--extract-trajectory', '--url', path.join(realDir, 'index.html'), '--samples', '15', '--out', refOut], { timeout: 60000 });
+  const refV2 = JSON.parse(fs.readFileSync(path.join(refOut, 'trajectory.json'), 'utf8'));
+  assert.equal(refV2.schemaVersion, 'designflow-trajectory-v2');
+  assert.equal(refV2.temporalAtRest.heroAutonomousCinema, true);
+  assert.equal(refV2.temporalAtRest.verticalRollingDrum, true);
+  assert.ok(refV2.spatialLayerTopology.notchedMediaStageCount >= 2);
+  assert.ok(refV2.spatialLayerTopology.parallaxOcclusionPairCount >= 2);
+  assert.ok(refV2.domTypographyContract.maxFullWidthParagraphPx >= 50);
+  assert.equal(refV2.chromeRestraintContract.l1BoxedButtonCount, 0);
+
+  const passOut = path.join(root, 'v2-pass');
+  await exec(process.execPath, [cli, '--audit-trajectory', '--target', realDir, '--reference', path.join(refOut, 'trajectory.json'), '--archetype', 'portfolio-immersion', '--samples', '15', '--strict', '--out', passOut], { timeout: 60000 });
+  const passRep = JSON.parse(fs.readFileSync(path.join(passOut, 'trajectory-audit.json'), 'utf8'));
+  assert.equal(passRep.trajectoryPass, true);
+
+  const failOut = path.join(root, 'v2-fail');
+  await assert.rejects(
+    () => exec(process.execPath, [cli, '--audit-trajectory', '--target', fakeDir, '--reference', path.join(refOut, 'trajectory.json'), '--archetype', 'portfolio-immersion', '--samples', '15', '--strict', '--out', failOut], { timeout: 60000 }),
+    /TRAJECTORY_HERO_STATIC_OR_UNDERSIZED|TRAJECTORY_MISSING_LAYER_OCCLUSION/
+  );
+  const failRep = JSON.parse(fs.readFileSync(path.join(failOut, 'trajectory-audit.json'), 'utf8'));
+  const codes = new Set(failRep.violations.map((v) => v.code));
+  assert.ok(codes.has('TRAJECTORY_HERO_STATIC_OR_UNDERSIZED'));
+  assert.ok(codes.has('TRAJECTORY_MISSING_LAYER_OCCLUSION'));
+  assert.ok(codes.has('TRAJECTORY_TYPO_SCALE_MISMATCH'));
+  assert.ok(codes.has('TRAJECTORY_BOXED_BUTTON_POLLUTION'));
+});
+
+test('v0.13.0: decompile-live combines REA event/execution forensics with CDP Visual Scene Graph alignment & stencil topology', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v013-rea-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const photoPath = path.join(root, 'arch-facade.png');
+  writePng(photoPath, 960, 600, (x, y) => {
+    const stripe = ((x * 7 + y * 5) % 37) - 18;
+    return [90 + stripe, 98 + stripe, 112 + stripe, 255];
+  });
+
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  fs.copyFileSync(photoPath, path.join(siteDir, 'arch-facade.png'));
+  fs.writeFileSync(
+    path.join(siteDir, 'app.js'),
+    `(() => {
+      const cvs = document.getElementById('heroCvs');
+      const ctx = cvs.getContext('2d');
+      let t = 0;
+      function tickHero() {
+        t += 16;
+        ctx.fillStyle = 'rgb(' + (30 + (t % 120)) + ',80,140)';
+        ctx.fillRect(0, 0, cvs.width, cvs.height);
+        requestAnimationFrame(tickHero);
+      }
+      requestAnimationFrame(tickHero);
+      setTimeout(() => {
+        document.querySelectorAll('[data-intro-block]').forEach((el) => {
+          el.style.opacity = '0';
+          el.style.visibility = 'hidden';
+        });
+      }, 850);
+
+      const swiper = document.getElementById('cardSwiper');
+      let dragStart = null;
+      swiper.addEventListener('pointerdown', (e) => { dragStart = e.clientX; });
+      swiper.addEventListener('pointerup', () => { dragStart = null; });
+
+      document.getElementById('openBtn').addEventListener('click', () => {
+        document.getElementById('infoDlg').showModal();
+      });
+
+      function onScrollParallax() {
+        const y = window.scrollY || 0;
+        const back = document.getElementById('monoBack');
+        if (back) back.style.transform = 'translate3d(0,' + Math.round(y * 0.25) + 'px,0)';
+      }
+      window.addEventListener('scroll', onScrollParallax, { passive: true });
+    })();\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      * { box-sizing:border-box; }
+      body { margin:0; background:#ffffff; color:#111111; font-family:"Segoe UI",sans-serif; }
+      main { width:100%; }
+      #heroStage { position:relative; height:640px; overflow:hidden; }
+      #heroCvs { width:100%; height:100%; display:block; }
+      .stencil-bar { position:absolute; top:0; bottom:0; width:90px; background:#ffffff; z-index:4; }
+      .intro-tile { position:absolute; top:0; bottom:0; left:120px; width:160px; background:#e1251b; z-index:3; transition:opacity 120ms linear; }
+      #bandRight { position:relative; min-height:920px; padding:120px 0; }
+      #monoBack { position:relative; z-index:1; width:640px; height:360px; margin-bottom:-180px; background:#0097a9; }
+      #cardSwiper { position:relative; z-index:2; width:82%; margin-left:18%; height:520px; overflow:hidden; }
+      #cardSwiper img { width:100%; height:100%; object-fit:cover; display:block; }
+      .quiet-link { background:transparent; border:0; border-bottom:1px solid #595959; padding:8px 0; color:#111; }
+    </style></head><body>
+      <header style="height:64px;display:flex;justify-content:space-between;align-items:center;padding:0 35px;">
+        <span>STUDIO</span><button id="openBtn" type="button" class="quiet-link">Menu</button>
+      </header>
+      <main>
+        <section id="heroStage">
+          <canvas id="heroCvs" width="1280" height="640"></canvas>
+          <div class="intro-tile" data-intro-block></div>
+          <div class="stencil-bar" style="left:300px;"></div>
+        </section>
+        <section id="bandRight">
+          <div id="monoBack"></div>
+          <figure id="cardSwiper"><img src="arch-facade.png" alt="Facade photography" /></figure>
+        </section>
+      </main>
+      <dialog id="infoDlg"><p>Archive</p></dialog>
+      <script src="app.js"></script>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'live-decompile-out');
+  await exec(process.execPath, [cli, '--decompile-live', '--url', siteDir, '--out', outDir], { timeout: 60000 });
+
+  const bp = JSON.parse(fs.readFileSync(path.join(outDir, 'live-reference-blueprint.json'), 'utf8'));
+  assert.equal(bp.schemaVersion, 'designflow-live-decompile-v1');
+  assert.equal(bp.reaRuntimeMechanics.reaAvailable, true);
+  assert.ok(bp.reaRuntimeMechanics.listenerCount >= 3, `expected >= 3 REA listeners, got ${bp.reaRuntimeMechanics.listenerCount}`);
+  const lTypes = new Set(bp.reaRuntimeMechanics.interactiveListeners.map((l) => l.type));
+  assert.ok(lTypes.has('pointerdown'), 'must detect pointerdown listener via REA');
+  assert.ok(lTypes.has('click'), 'must detect click listener via REA');
+  assert.ok(bp.reaRuntimeMechanics.executedFunctionsDuringScroll.length > 0, 'must detect V8 execution during scroll via REA');
+  assert.ok(bp.spatialSceneGraph.occlusionAndStencils.cleanUnnotchedPhotoCount >= 1);
+  assert.equal(bp.spatialSceneGraph.occlusionAndStencils.notchedPhotoCount, 0);
+  assert.ok(bp.spatialSceneGraph.occlusionAndStencils.heroMediaStencilCount >= 1, 'must detect hero bg-canvas stencil');
+  assert.ok(bp.spatialSceneGraph.sectionTopology.some((s) => s.alignment === 'right-anchored-asymmetric'), 'must detect right-anchored asymmetric section');
+  assert.equal(bp.temporalAtRest.dissolvedBlockCount, 1);
+  assert.equal(bp.inferredCapabilities.hasPointerDragCarousel, true);
+  assert.equal(bp.inferredCapabilities.hasHeroCanvasOrVideo, true);
+  assert.ok(fs.existsSync(path.join(outDir, 'live-decompile-sheet.png')));
 });

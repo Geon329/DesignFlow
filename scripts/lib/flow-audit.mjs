@@ -143,6 +143,7 @@ export async function runAuditFlow({
   targetArg,
   flowArg = null,
   profile = 'task-tool',
+  archetype = null,
   strict = false,
   outDir,
   withStaticServer,
@@ -153,6 +154,7 @@ export async function runAuditFlow({
   ensureDir,
 }) {
   ensureDir(outDir);
+  const effectiveArchetype = archetype || (profile === 'narrative-funnel' ? 'portfolio-immersion' : 'task-tool');
   let scenarioSteps = null;
   let scenarioIntent = 'Exploratory Multi-Step User Journey';
   if (flowArg) {
@@ -209,7 +211,7 @@ export async function runAuditFlow({
         return true;
       })()`);
 
-      // 1. Wayfinding check on initial page
+      // 1. Wayfinding check on initial page + L1 alien dashboard widget check (for portfolio-immersion)
       const wayfinding = await evalJs(`(() => {
         const navItems = Array.from(document.querySelectorAll('header nav a, header nav button, header [role="tab"], .tabs .tab, .top nav a')).filter((el) => window.__dfIsVis(el));
         if (navItems.length < 3) return { applicable: false, navCount: navItems.length, hasActive: true };
@@ -233,6 +235,17 @@ export async function runAuditFlow({
         return { applicable: true, navCount: navItems.length, hasActive: attrActive || styleActive };
       })()`);
 
+      const alienDashboardWidgets = effectiveArchetype === 'portfolio-immersion'
+        ? await evalJs(`(() => {
+            const bad = [];
+            document.querySelectorAll('main table, main .stat-row, main [data-kpi], main input[type="range"], main input[type="search"]').forEach((el) => {
+              if (el.closest('dialog, [hidden], [data-drawer]')) return;
+              if (window.__dfIsVis(el)) bad.push(el.tagName + '.' + (el.className || ''));
+            });
+            return bad;
+          })()`)
+        : [];
+
       const executedSteps = [];
       let prevX = 720;
       let prevY = 450;
@@ -240,6 +253,11 @@ export async function runAuditFlow({
       let deadClickCount = 0;
       let stepFailureCount = 0;
       let brokenBackCount = 0;
+      let preOverlayScrollY = null;
+      let maxScrollReturnDeltaPx = 0;
+      let preOverlayAnchorText = null;
+      let anchorChecksTotal = 0;
+      let anchorChecksPassed = 0;
 
       const captureStepShot = async (idx) => {
         if (idx >= 5) return null;
@@ -272,6 +290,53 @@ export async function runAuditFlow({
         const label = stepSpec.title || stepSpec.text || stepSpec.selector || action;
         const before = await evalJs('window.__dfSnap()');
 
+        if (action === 'scroll') {
+          const scrollPct = typeof stepSpec.scrollPct === 'number' ? stepSpec.scrollPct : null;
+          const scrollYVal = typeof stepSpec.scrollY === 'number' ? stepSpec.scrollY : null;
+          await evalJs(`(() => {
+            const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+            const vh = window.innerHeight || 900;
+            const maxS = Math.max(0, docH - vh);
+            const sy = ${scrollYVal !== null ? scrollYVal : `Math.round(maxS * ${scrollPct ?? 0.35})`};
+            window.scrollTo({ top: sy, left: 0, behavior: 'instant' });
+            if (typeof window.__ceilingUpdateScrollMotion === 'function') window.__ceilingUpdateScrollMotion(sy);
+            return Math.round(window.scrollY || 0);
+          })()`);
+          await sleep(280);
+          const expRes = await checkExpect(stepSpec.expect);
+          if (!expRes.ok) stepFailureCount++;
+          const shotPath = await captureStepShot(idx);
+          executedSteps.push({
+            step: idx + 1,
+            label,
+            action,
+            status: expRes.ok ? 'pass' : 'fail',
+            detail: expRes.reason,
+            deadClick: false,
+            fittsId: 0,
+            shotPath,
+          });
+          return;
+        }
+
+        if (action === 'wait') {
+          await sleep(Math.min(3000, Math.max(80, Number(stepSpec.ms) || 350)));
+          const expRes = await checkExpect(stepSpec.expect);
+          if (!expRes.ok) stepFailureCount++;
+          const shotPath = await captureStepShot(idx);
+          executedSteps.push({
+            step: idx + 1,
+            label,
+            action,
+            status: expRes.ok ? 'pass' : 'fail',
+            detail: expRes.reason,
+            deadClick: false,
+            fittsId: 0,
+            shotPath,
+          });
+          return;
+        }
+
         if (action === 'back') {
           await evalJs('(() => { window.history.back(); return true; })()');
           await sleep(320);
@@ -303,6 +368,11 @@ export async function runAuditFlow({
           if (keyName === 'Escape' && before.openDialogCount > 0 && after.openDialogCount >= before.openDialogCount) {
             brokenBackCount++;
           }
+          if (before.openDialogCount > 0 && after.openDialogCount === 0 && preOverlayScrollY !== null) {
+            const delta = Math.abs(after.scrollY - preOverlayScrollY);
+            if (delta > maxScrollReturnDeltaPx) maxScrollReturnDeltaPx = delta;
+            preOverlayScrollY = null;
+          }
           if (!ok) stepFailureCount++;
           const shotPath = await captureStepShot(idx);
           executedSteps.push({
@@ -320,7 +390,7 @@ export async function runAuditFlow({
 
         // Locate target for click / type / select
         const located = await evalJs(`(() => {
-          const spec = ${JSON.stringify({ selector: stepSpec.selector || null, text: stepSpec.text || null })};
+          const spec = ${JSON.stringify({ selector: stepSpec.selector || null, text: stepSpec.text || null, beforeOpenDialogs: before.openDialogCount || 0 })};
           let el = null;
           if (spec.selector) {
             const cands = Array.from(document.querySelectorAll(spec.selector));
@@ -332,12 +402,18 @@ export async function runAuditFlow({
             el = cands.find((c) => ((c.textContent || c.getAttribute('placeholder') || c.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim().includes(normText))) || null;
           }
           if (!el) return { found: false };
-          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          if (spec.beforeOpenDialogs === 0) {
+            el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          }
           const r = el.getBoundingClientRect();
+          const anchorScope = el.closest('article, figure, [data-work-card], #selected-works');
+          const headingNear = anchorScope ? anchorScope.querySelector('h2, h3, .work-title, [data-work-title]') : null;
           return {
             found: true,
             tag: el.tagName,
             type: el.getAttribute('type') || '',
+            scrollBeforeClick: Math.round(window.scrollY || 0),
+            anchorText: headingNear ? (headingNear.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 40) : null,
             cx: Math.round(r.left + r.width * 0.5),
             cy: Math.round(r.top + r.height * 0.5),
             w: Math.round(r.width),
@@ -378,6 +454,26 @@ export async function runAuditFlow({
         await sleep(320);
 
         const after = await evalJs('window.__dfSnap()');
+        if (before.openDialogCount === 0 && after.openDialogCount > 0) {
+          preOverlayScrollY = located.scrollBeforeClick ?? before.scrollY;
+          preOverlayAnchorText = located.anchorText || null;
+          if (preOverlayAnchorText && preOverlayAnchorText.length >= 2) {
+            anchorChecksTotal++;
+            const anchorHit = await evalJs(`(() => {
+              const dlg = Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [data-drawer]')).find((d) => window.__dfIsVis(d));
+              if (!dlg) return false;
+              const needle = ${JSON.stringify(preOverlayAnchorText.split(/\\s+/).filter((w) => w.length >= 2)[0] || '')};
+              if (!needle) return true;
+              return (dlg.innerText || '').includes(needle);
+            })()`);
+            if (anchorHit) anchorChecksPassed++;
+          }
+        } else if (before.openDialogCount > 0 && after.openDialogCount === 0 && preOverlayScrollY !== null) {
+          const delta = Math.abs(after.scrollY - preOverlayScrollY);
+          if (delta > maxScrollReturnDeltaPx) maxScrollReturnDeltaPx = delta;
+          preOverlayScrollY = null;
+          preOverlayAnchorText = null;
+        }
         const responseObserved =
           after.url !== before.url ||
           Math.abs(after.scrollY - before.scrollY) > 8 ||
@@ -483,8 +579,10 @@ export async function runAuditFlow({
 
       return {
         mode: scenarioSteps ? 'scenario' : 'auto-discovery',
+        archetype: effectiveArchetype,
         intent: scenarioIntent,
         wayfinding,
+        alienDashboardWidgets,
         executedSteps,
         metrics: {
           stepCount: executedSteps.length,
@@ -493,6 +591,8 @@ export async function runAuditFlow({
           stepFailureCount,
           brokenBackCount,
           maxFittsId,
+          scrollReturnDeltaPx: maxScrollReturnDeltaPx,
+          anchorContinuityPass: anchorChecksTotal === 0 || anchorChecksPassed === anchorChecksTotal,
         },
       };
     }, { width: 1440, height: 900, timeoutMs: 48000, settleMs: 1100 });
@@ -508,9 +608,18 @@ export async function runAuditFlow({
     if (isCritical) criticalViolations.push(item);
   };
 
-  const { wayfinding, executedSteps, metrics } = flowResult;
+  const { wayfinding, executedSteps, metrics, alienDashboardWidgets = [] } = flowResult;
   if (profile === 'task-tool' && wayfinding.applicable && !wayfinding.hasActive) {
     addViolation('FLOW_MISSING_WAYFINDING_STATE', 10, `${wayfinding.navCount} nav tabs lack an active state indicator`, false);
+  }
+  if (effectiveArchetype === 'portfolio-immersion' && alienDashboardWidgets.length > 0) {
+    addViolation('FLOW_ALIEN_DASHBOARD_POLLUTION', 20, `Portfolio L1 canvas contains alien SaaS/dashboard controls: ${alienDashboardWidgets.slice(0, 4).join(', ')}`, true);
+  }
+  if (metrics.scrollReturnDeltaPx > 28) {
+    addViolation('FLOW_SCROLL_CONTEXT_LOST', 20, `Closing overlay lost scroll context by ${metrics.scrollReturnDeltaPx}px (> 28px tolerance)`, true);
+  }
+  if (effectiveArchetype === 'portfolio-immersion' && !metrics.anchorContinuityPass) {
+    addViolation('FLOW_ANCHOR_DISCONTINUITY', 10, 'Opened detail overlay did not preserve the clicked work title/context', false);
   }
   if (metrics.stepFailureCount > 0) {
     addViolation('FLOW_STEP_FAILURE', 25, `${metrics.stepFailureCount} scenario step(s) failed expectation or target lookup`, true);

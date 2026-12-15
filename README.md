@@ -1,4 +1,4 @@
-# DesignFlow — Full-Spectrum UX · Flow · Design System · Craft × Floor × Ceiling Harness (`v0.10.3`)
+# DesignFlow — Full-Spectrum UX · Flow · Design System · REA×CDP Live Decompiler · Floor × Ceiling Harness (`v0.13.0`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
@@ -16,26 +16,29 @@
 ```text
 D:\DesignFlow\
 ├── README.md                                  # 사용 가이드 및 CLI 레퍼런스
-├── SKILL.md                                   # 에이전트용 DesignFlow v0.10.3 프로토콜
+├── SKILL.md                                   # 에이전트용 DesignFlow v0.13.0 프로토콜
 ├── package.json                               # ESM 패키지 (npm test / npm run install-skill)
 ├── .github/workflows/pages.yml                # GitHub Pages 자동 배포 워크플로우 (./ceiling-poc)
 ├── scripts/
 │   ├── ceiling-taste.mjs                      # 올인원 CLI 엔진
-│   ├── lib/                                   # v0.8~v0.10 모듈화 블루프린트·피커·감사 엔진
+│   ├── lib/                                   # v0.8~v0.13 모듈화 블루프린트·피커·REA/궤적·감사 엔진
 │   │   ├── hypotheses.mjs                     # ANMOK식 상위 2개 개선 가설 & 검증 과제 빌더
 │   │   ├── ref-picker.mjs                     # 6대 갤러리 파서 & 인터랙티브 레퍼런스 피커 (/api/more)
 │   │   ├── craft-audit.mjs                    # --audit-craft (타이포·UX라이팅·아이콘·토큰)
 │   │   ├── interaction-audit.mjs              # --audit-interaction (상태·IxD·모바일·심화 A11y)
 │   │   ├── flow-audit.mjs                     # --flow-blueprint & --audit-flow (다단계 Flow · 피츠 법칙)
-│   │   └── system-audit.mjs                   # --system-blueprint & --audit-system (3계층 토큰·컴포넌트·다크모드)
+│   │   ├── system-audit.mjs                   # --system-blueprint & --audit-system (3계층 토큰·컴포넌트·다크모드)
+│   │   ├── trajectory-audit.mjs               # --extract-trajectory & --audit-trajectory (v2 궤적·오클루전·타이포 스케일)
+│   │   └── rea-decompiler.mjs                 # --decompile-live (REA 이벤트·V8 실행 × CDP 씬 그래프 역컴파일)
 │   └── vendor/
 │       └── opengestalt-floor/                 # 외부 경로 의존성 없이 내장된 CDP Floor 백엔드
 ├── tests/
-│   └── ceiling-taste.test.mjs                 # 27개 자동 단위·통합 테스트
+│   └── ceiling-taste.test.mjs                 # 31개 자동 단위·통합 테스트
 ├── docs/
 │   └── ARCHITECTURE_AND_PHILOSOPHY.md         # 제1원칙 설계 철학 및 분석 문서
 ├── ceiling-poc/                               # MOTE—4 브랜드 랜딩 PoC (UI 하네스 실증)
-└── handbook-poc/                              # SYSTEMS MANUAL — 80rem 북 컨테이너 · 은선 제거 3D 벡터 · 스크롤 6단 폭발 기술 핸드북 PoC
+├── handbook-poc/                              # SYSTEMS MANUAL — 80rem 북 컨테이너 · 은선 제거 3D 벡터 · 스크롤 6단 폭발 기술 핸드북 PoC
+└── architect-poc/                             # MAMO ARCHITECTS — WAM 실측 기반 3-Layer 스텐실 히어로 · Swiper · 2-Layer 시차 PoC
 ```
 
 ---
@@ -72,12 +75,15 @@ node scripts/ceiling-taste.mjs --harvest --source diverse --count 12 --out .ceil
 node scripts/ceiling-taste.mjs --pick-refs --harvest-dir .ceiling/stage0-harvest --port 4174 --wait
 node scripts/ceiling-taste.mjs --decompile --space-ref <targetImg> --harvest-file .ceiling/stage0-harvest/harvest.json --live-url https://candelaoffice.com/ --out .ceiling/stage1-decompile
 node scripts/ceiling-taste.mjs --decompile-motion --url https://candelaoffice.com/ --out .ceiling/stage1-motion
+node scripts/ceiling-taste.mjs --decompile-live (--url <urlOrDir> | --cdp-endpoint http://127.0.0.1:9222 [--url <filter>]) --out .ceiling/stage1-live
+node scripts/ceiling-taste.mjs --extract-trajectory --url <urlOrDir> --samples 21 --out .ceiling/stage1-trajectory
 node scripts/ceiling-taste.mjs --keyframe-board --keyframes .ceiling/stage2-keyframes/raw --blueprint .ceiling/stage1-decompile/blueprint.json --story-blueprint .ceiling/stage0-story/story-blueprint.json --out .ceiling/stage2-keyframes
 node scripts/ceiling-taste.mjs --optical-diff --target <approvedSectionImg> --html ./index.html --section "#field-notes" --size 1440x810 --out .ceiling/stage3-diff
 ```
 
-### Stage 3.5 & 4 — 이음새·UX·공예·상호작용·다단계 Flow·디자인 시스템·CDP 공학 게이트
+### Stage 3.5 & 4 — 궤적·이음새·UX·공예·상호작용·다단계 Flow·디자인 시스템·CDP 공학 게이트
 ```powershell
+node scripts/ceiling-taste.mjs --audit-trajectory --target . --reference .ceiling/stage1-trajectory/trajectory.json --archetype portfolio-immersion --strict --out .ceiling/stage4-trajectory
 node scripts/ceiling-taste.mjs --audit-ux --target . --baseline <원본경로> --profile task-tool --strict --out .ceiling/stage4-ux
 node scripts/ceiling-taste.mjs --audit-craft --target . --profile task-tool --strict --out .ceiling/stage4-craft
 node scripts/ceiling-taste.mjs --audit-interaction --target . --profile task-tool --strict --out .ceiling/stage4-interaction
@@ -95,4 +101,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ce
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 와이드 컨테이너/SVG 스크롤 분해 탐지 · Flow 자동 주행 · 3계층 디자인 시스템/다크모드 · Craft · Interaction · Brownfield 보존 게이트 포함 총 27개 테스트)
+(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 와이드 컨테이너/SVG 스크롤 분해 · `trajectory-v2` 궤적/오클루전 · `REA × CDP` 라이브 역컴파일(`--decompile-live`) · Flow 자동 주행 · 3계층 디자인 시스템/다크모드 · Craft · Interaction · Brownfield 보존 게이트 포함 총 31개 테스트)

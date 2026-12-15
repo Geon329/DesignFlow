@@ -3,7 +3,7 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.10.3 (UX Cognitive Budget × Multi-Step Flow × 3-Tier Design System × Live Motion DNA × CDP Floor)
+# DesignFlow / Ceiling-Taste v0.13.0 (REA × CDP Scene Graph × Continuous Scroll Trajectory × Genre Journey Flow)
 
 **Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
@@ -55,8 +55,14 @@ node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#245
    node scripts/ceiling-taste.mjs --pick-refs --harvest-dir .ceiling/stage0-harvest --port 4174 --wait
    ```
 
-## Stage 1 — Spatial, Live Motion DNA & Mood C Decompilation (`--decompile` + `--decompile-motion`)
-Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quadrantMass`, `focalAnchorBox`, `quietZones`, and `visualKeyframePromptBlock`) AND, when a live reference URL or local HTML exists, run live Chrome CDP scroll & `1920×1080` wide-container probing (`--decompile-motion --url <url>` or `--decompile --live-url <url>`) to lock the reference's true container geometry (`containerLayout`: `centered-max-width` vs `full-bleed`) and temporal physics (`scrollArchetype`: `fixed-chrome-center-reel` | `sticky-aperture-showcase` | `scroll-scrubbed-diagram-flow` | `editorial-parallax-flow` | `static-editorial-flow`, `svgDiagramMotion`, `fixedChrome`, `topTicker`, and `recommendedIdleLoopPolicy`) before compiling `--story-blueprint --motion-blueprint <motion-blueprint.json>`. Record shared vertical plumb lines (e.g., header columns snapped directly to hero split seams and below-the-fold columns).
+## Stage 1 — Spatial, Live Motion DNA & REA Live Decompilation (`--decompile`, `--decompile-motion`, `--decompile-live`)
+Extract pure visual physics (proportional `colorShare`, `emptySpaceRatio`, `quadrantMass`, `focalAnchorBox`, `quietZones`, and `visualKeyframePromptBlock`) AND, when a live reference URL or attached Chrome tab (`--cdp-endpoint http://127.0.0.1:9222`) exists, run **`--decompile-live`** (`REA × CDP Scene Graph` zero-video live reference decompiler) + `--decompile-motion --url <url>` to lock the reference's **exact spatial alignment topology** (`full-bleed-100`, `right-anchored-asymmetric`, `left-anchored-asymmetric`, `centered-editorial`, `two-col-split`), **paint-order stencil cutouts vs clean un-notched photos**, **differential parallax velocities**, and **REA DOMDebugger event listeners + V8 scroll execution coverage**:
+```bash
+node scripts/ceiling-taste.mjs --decompile-live --url <urlOrHtmlOrDir> --out .ceiling/stage1-live
+# Or attach to an already-open Chrome tab without bypassing bot gates:
+node scripts/ceiling-taste.mjs --decompile-live --cdp-endpoint http://127.0.0.1:9222 [--url <tabFilter>] --out .ceiling/stage1-live
+```
+Also run `--extract-trajectory` / `--decompile-motion` before compiling `--story-blueprint --motion-blueprint <motion-blueprint.json>`. Record shared vertical plumb lines (e.g., header columns snapped directly to hero split seams and below-the-fold columns).
 
 ## Stage 2 — Multi-Beat Visual-First Storyboard (`S1` Hero + `S2..S4` via `--keyframe-board`)
 1. Using `blueprint.json`'s `visualKeyframePromptBlock`, generate complete `16:9` Visual Keyframe Comps for **above the fold (`S1`) AND every below-the-fold scroll beat (`S2`, `S3`, `S4`)** — integrating typography, photography, negative space, and bespoke non-slider controls.
