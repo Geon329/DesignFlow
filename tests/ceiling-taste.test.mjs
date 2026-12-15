@@ -1851,3 +1851,73 @@ test('v0.10.2 optical-diff detail-density collapse penalty, external CSS reduced
   assert.equal(floorRep.floorPass, true);
   assert.ok(floorRep.rDomCraft >= 90, `expected technical-manual rDomCraft >= 90, got ${floorRep.rDomCraft}`);
 });
+
+test('v0.10.3: decompile-motion detects centered max-width container & scroll-scrubbed SVG explosion, and audit-scroll credits SVG scroll-scrub', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'designflow-v0103-svg-scrub-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const htmlPath = path.join(root, 'scrub-book.html');
+  fs.writeFileSync(
+    htmlPath,
+    `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
+      :root { --plumb-l: 16.67%; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #FCFCFD; color: #161922; font-family: Georgia, serif; }
+      main { max-width: 1200px; margin: 0 auto; }
+      section { min-height: 760px; padding: 48px 0; }
+      #beat2 { min-height: 980px; }
+      #beat3 { min-height: 660px; }
+      h1 { margin: 0 0 16px; font-size: 42px; color: #1E40FF; }
+      p { margin: 0 0 14px; font-size: 16px; line-height: 1.6; max-width: 52ch; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    </style></head><body>
+      <main>
+        <section id="beat1">
+          <h1>SYSTEMS BOOK</h1>
+          <p>Centered 1200px editorial container with scroll-scrubbed mechanical SVG explosion.</p>
+          <svg id="mechSvg" width="600" height="500" viewBox="0 0 600 500">
+            <g id="gBase" data-scroll-scrub transform="translate(0, 380)">
+              <rect x="180" y="0" width="240" height="70" fill="#FCFCFD" stroke="#1E40FF" stroke-width="1.5" />
+            </g>
+            <g id="gMid" data-scroll-scrub transform="translate(0, 380)">
+              <ellipse cx="300" cy="35" rx="95" ry="30" fill="#8FA5FF" stroke="#1E40FF" stroke-width="1.5" />
+            </g>
+            <g id="gTop" data-scroll-scrub transform="translate(0, 380)">
+              <rect x="180" y="0" width="240" height="70" fill="#FCFCFD" stroke="#1E40FF" stroke-width="1.5" />
+            </g>
+          </svg>
+        </section>
+        <section id="beat2"><h2>CHAPTER TWO</h2><p>Exploded geometry settles into reading columns.</p></section>
+        <section id="beat3"><h2>CHAPTER THREE</h2><p>Closing specification colophon.</p></section>
+      </main>
+      <script>
+        function updateMech(sy) {
+          const p = Math.max(0, Math.min(1, (Number(sy) || 0) / 420));
+          const midY = Math.round(380 - p * 120);
+          const topY = Math.round(380 - p * 240);
+          document.getElementById('gMid').setAttribute('transform', 'translate(0, ' + midY + ')');
+          document.getElementById('gTop').setAttribute('transform', 'translate(0, ' + topY + ')');
+        }
+        window.__ceilingUpdateScrollMotion = (sy) => updateMech(sy);
+        window.addEventListener('scroll', () => updateMech(window.scrollY || 0), { passive: true });
+      </script>
+    </body></html>`
+  );
+
+  const motionOut = path.join(root, 'motion-out');
+  await exec(process.execPath, [cli, '--decompile-motion', '--url', htmlPath, '--out', motionOut], { timeout: 60000 });
+  const mb = JSON.parse(fs.readFileSync(path.join(motionOut, 'motion-blueprint.json'), 'utf8'));
+  assert.equal(mb.containerLayout.containerMode, 'centered-max-width');
+  assert.ok(mb.containerLayout.maxWidthPx >= 1100 && mb.containerLayout.maxWidthPx <= 1260, `unexpected maxWidthPx=${mb.containerLayout.maxWidthPx}`);
+  assert.equal(mb.svgDiagramMotion.hasSvgScrollScrub, true);
+  assert.ok(mb.svgDiagramMotion.maxInternalTravelPx >= 80, `expected maxInternalTravelPx >= 80, got ${mb.svgDiagramMotion.maxInternalTravelPx}`);
+  assert.equal(mb.scrollArchetype, 'scroll-scrubbed-diagram-flow');
+
+  const scrollOut = path.join(root, 'scroll-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', htmlPath, '--steps', '4', '--strict', '--out', scrollOut], { timeout: 60000 });
+  const sr = JSON.parse(fs.readFileSync(path.join(scrollOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(sr.scrollPass, true);
+  assert.ok(sr.svgScrollScrubCount >= 1, `expected svgScrollScrubCount >= 1, got ${sr.svgScrollScrubCount}`);
+  assert.ok(sr.parallaxMediaCount >= 1, `expected parallaxMediaCount >= 1, got ${sr.parallaxMediaCount}`);
+  assert.equal(sr.rScrollCraft, 100);
+});

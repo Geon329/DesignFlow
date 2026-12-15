@@ -1315,7 +1315,7 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
   const shotPaths = [0, 1, 2, 3].map((i) => path.join(outDir, `ref_s${i}.png`));
 
   const probe = await withStaticServer(urlOrFile, async (entryUrl) => {
-    return await withCdpPage(entryUrl, async ({ evalJs, capturePng }) => {
+    return await withCdpPage(entryUrl, async ({ send, evalJs, capturePng }) => {
       const readSnapshot = async () => evalJs(`(() => {
         const vw = window.innerWidth || ${width};
         const vh = window.innerHeight || ${height};
@@ -1355,25 +1355,67 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
         });
 
         const media = [];
-        const mNodes = document.querySelectorAll('figure, img, video');
+        const mNodes = document.querySelectorAll('figure, img, video, svg, canvas');
         mNodes.forEach((el, i) => {
           if (el.tagName !== 'FIGURE' && el.closest('figure')) return;
           const cs = getComputedStyle(el);
           if (cs.display === 'none' || cs.visibility === 'hidden') return;
           const r = el.getBoundingClientRect();
-          if (r.width < 40 || r.height < 40) return;
+          const tag = el.tagName.toLowerCase();
+          const minDim = (tag === 'svg' || tag === 'canvas') ? 60 : 40;
+          if (r.width < minDim || r.height < minDim) return;
           if (!el.dataset.dfMId) el.dataset.dfMId = 'm-' + i;
-          const innerImg = el.tagName === 'FIGURE' ? el.querySelector('img, video') : el;
+          const innerImg = el.tagName === 'FIGURE'
+            ? el.querySelector('img, video')
+            : (tag === 'img' || tag === 'video' ? el : null);
           const src = innerImg ? (innerImg.getAttribute('src') || innerImg.getAttribute('data-src') || '') : '';
           media.push({
             id: el.dataset.dfMId,
-            tag: el.tagName.toLowerCase(),
+            tag,
             src,
             top: +r.top.toFixed(1),
             left: +r.left.toFixed(1),
             width: +r.width.toFixed(1),
             height: +r.height.toFixed(1),
             transform: innerImg ? getComputedStyle(innerImg).transform : cs.transform,
+          });
+        });
+
+        const svgDiagrams = [];
+        document.querySelectorAll('svg').forEach((el, i) => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return;
+          const r = el.getBoundingClientRect();
+          if (r.width < 60 || r.height < 60) return;
+          if (!el.dataset.dfSvgId) el.dataset.dfSvgId = 'svg-' + i;
+          const prio = Array.from(el.querySelectorAll('[data-scroll-scrub], [transform], g'));
+          const rest = Array.from(el.querySelectorAll('path, polygon, polyline, circle, rect, line'));
+          const seenChildren = new Set();
+          const sampled = [];
+          for (const ch of [...prio, ...rest]) {
+            if (seenChildren.has(ch)) continue;
+            if (ch.closest('defs, mask, pattern, clipPath, symbol, marker')) continue;
+            seenChildren.add(ch);
+            const cr = ch.getBoundingClientRect();
+            if (cr.width <= 0.5 && cr.height <= 0.5) continue;
+            const ccs = getComputedStyle(ch);
+            sampled.push({
+              idx: sampled.length,
+              relTop: +(cr.top - r.top).toFixed(1),
+              relLeft: +(cr.left - r.left).toFixed(1),
+              attrTransform: ch.getAttribute('transform') || '',
+              cssTransform: ccs.transform || 'none',
+              geomSig: (ch.getAttribute('d') || ch.getAttribute('points') || '').slice(0, 28),
+            });
+            if (sampled.length >= 24) break;
+          }
+          svgDiagrams.push({
+            id: el.dataset.dfSvgId,
+            top: +r.top.toFixed(1),
+            left: +r.left.toFixed(1),
+            width: +r.width.toFixed(1),
+            height: +r.height.toFixed(1),
+            children: sampled,
           });
         });
 
@@ -1451,6 +1493,7 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
           docHeight: docH,
           landmarks,
           media,
+          svgDiagrams,
           topTickerCandidates,
           hasIdleMediaLoop,
           infiniteMediaLoops,
@@ -1481,11 +1524,85 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
       await capturePng(shotPaths[3]);
       const s3 = await readSnapshot();
 
-      return { s0, s0After, s1, s2, s3 };
+      let wideProbe = null;
+      try {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width: 1920,
+          height: 1080,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await evalJs('window.scrollTo(0, 0)');
+        await new Promise((r) => setTimeout(r, 120));
+        wideProbe = await evalJs(`(() => {
+          const vwWide = 1920;
+          let explicitMaxWidthPx = null;
+          for (const w of document.querySelectorAll('main, article, body > div, body > section, main > div, main > section, [class*="container"], [class*="shell"], [class*="wrap"]')) {
+            const cs = getComputedStyle(w);
+            if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+            const wr = w.getBoundingClientRect();
+            if (wr.height < 120 || wr.width < 400) continue;
+            const mw = parseFloat(cs.maxWidth);
+            const leftM = wr.left;
+            const rightM = vwWide - wr.right;
+            const isSymmetricWrap = leftM >= 80 && rightM >= 80 && Math.abs(leftM - rightM) <= 80;
+            if (isSymmetricWrap && ((Number.isFinite(mw) && mw >= 600 && mw <= 1720) || (wr.width >= 760 && wr.width <= 1680))) {
+              if (explicitMaxWidthPx === null || wr.width > explicitMaxWidthPx) {
+                explicitMaxWidthPx = Math.round(wr.width);
+              }
+            }
+          }
+          const rawBlocks = Array.from(document.querySelectorAll('h1, h2, h3, p, figure, svg, canvas, img, table, pre, ul, ol')).filter((el) => {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return false;
+            const r = el.getBoundingClientRect();
+            return r.width >= 40 && r.height >= 16 && r.bottom > 0 && r.top < 2400;
+          });
+          const narrowed = rawBlocks.filter((el) => {
+            const r = el.getBoundingClientRect();
+            return !(r.left <= 4 && r.width >= vwWide - 8);
+          });
+          const blocks = narrowed.length ? narrowed : rawBlocks;
+          let minLeft = vwWide;
+          let maxRight = 0;
+          for (const b of blocks) {
+            const r = b.getBoundingClientRect();
+            if (r.left < minLeft) minLeft = r.left;
+            if (r.right > maxRight) maxRight = r.right;
+          }
+          if (!blocks.length || maxRight <= minLeft) {
+            return { explicitMaxWidthPx, contentWidthPx: vwWide, leftMarginPx: 0, rightMarginPx: 0 };
+          }
+          return {
+            explicitMaxWidthPx,
+            contentWidthPx: Math.round(maxRight - minLeft),
+            leftMarginPx: Math.round(minLeft),
+            rightMarginPx: Math.round(vwWide - maxRight),
+          };
+        })()`);
+      } catch {}
+
+      return { s0, s0After, s1, s2, s3, wideProbe };
     }, { width, height });
   });
 
-  const { s0, s0After, s1, s2, s3 } = probe;
+  const { s0, s0After, s1, s2, s3, wideProbe } = probe;
+  const wp = wideProbe || { explicitMaxWidthPx: null, contentWidthPx: 1920, leftMarginPx: 0, rightMarginPx: 0 };
+  const isCenteredMax =
+    (Number.isFinite(wp.explicitMaxWidthPx) && wp.explicitMaxWidthPx >= 600 && wp.explicitMaxWidthPx <= 1680) ||
+    (wp.contentWidthPx >= 560 &&
+      wp.contentWidthPx <= 1640 &&
+      wp.leftMarginPx >= 110 &&
+      wp.rightMarginPx >= 110 &&
+      Math.abs(wp.leftMarginPx - wp.rightMarginPx) <= 90);
+  const containerLayout = {
+    probeViewportWidth: 1920,
+    containerMode: isCenteredMax ? 'centered-max-width' : 'full-bleed',
+    maxWidthPx: isCenteredMax ? (wp.explicitMaxWidthPx || wp.contentWidthPx) : null,
+    contentWidthPx: wp.contentWidthPx,
+    leftMarginPx: wp.leftMarginPx,
+    rightMarginPx: wp.rightMarginPx,
+  };
   const vw = s0.vw || width;
   const vh = s0.vh || height;
 
@@ -1557,7 +1674,77 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
   const medianScrollRatio = median(movingMedia.map((m) => m.scrollRatio));
   const isCenteredSingleColumn = movingMedia.length >= 2 && Math.abs(medianCenterPct - 50) <= 10 && medianWidthPct >= 18 && medianWidthPct <= 58;
   const hasInfiniteScrollLoop = s0.scrollY > 400 || s0.duplicateMediaRatio >= 2 || (s0.docHeight > vh * 6 && s3.scrollY < s2.scrollY);
-  const hasInnerParallax = transformChangeCount > 0 || (movingMedia.length >= 2 && Math.abs(medianScrollRatio - 1) > 0.15);
+
+  // Detect live SVG simulation (idle) and scroll-scrubbed internal group decomposition across scroll stops
+  let hasIdleSvgSimulation = false;
+  const s0SvgMap = new Map((s0.svgDiagrams || []).map((sv) => [sv.id, sv]));
+  for (const svB of s0After.svgDiagrams || []) {
+    const svA = s0SvgMap.get(svB.id);
+    if (!svA) continue;
+    const len = Math.min(svA.children.length, svB.children.length);
+    for (let k = 0; k < len; k++) {
+      const cA = svA.children[k];
+      const cB = svB.children[k];
+      if (
+        Math.hypot(cB.relLeft - cA.relLeft, cB.relTop - cA.relTop) >= 2.5 ||
+        cA.attrTransform !== cB.attrTransform ||
+        cA.cssTransform !== cB.cssTransform ||
+        cA.geomSig !== cB.geomSig
+      ) {
+        hasIdleSvgSimulation = true;
+        break;
+      }
+    }
+    if (hasIdleSvgSimulation) break;
+  }
+
+  const allScrollPairs = [
+    { a: s0, b: s1 },
+    { a: s0, b: s2 },
+    { a: s1, b: s2 },
+  ].filter((p) => Math.abs(p.b.scrollY - p.a.scrollY) >= 100);
+  const svgTravelById = new Map();
+  for (const { a, b } of allScrollPairs) {
+    const bMap = new Map((b.svgDiagrams || []).map((sv) => [sv.id, sv]));
+    for (const svA of a.svgDiagrams || []) {
+      const svB = bMap.get(svA.id);
+      if (!svB) continue;
+      let entry = svgTravelById.get(svA.id);
+      if (!entry) {
+        entry = { maxTravel: 0, transformChanged: false };
+        svgTravelById.set(svA.id, entry);
+      }
+      const len = Math.min(svA.children.length, svB.children.length);
+      for (let k = 0; k < len; k++) {
+        const cA = svA.children[k];
+        const cB = svB.children[k];
+        const d = Math.hypot(cB.relLeft - cA.relLeft, cB.relTop - cA.relTop);
+        if (d > entry.maxTravel) entry.maxTravel = d;
+        if (cA.attrTransform !== cB.attrTransform || cA.cssTransform !== cB.cssTransform) {
+          entry.transformChanged = true;
+        }
+      }
+    }
+  }
+  let scrubbedSvgCount = 0;
+  let maxInternalTravelPx = 0;
+  for (const entry of svgTravelById.values()) {
+    if (entry.maxTravel >= 12 || (entry.transformChanged && entry.maxTravel >= 4)) {
+      scrubbedSvgCount++;
+      if (entry.maxTravel > maxInternalTravelPx) maxInternalTravelPx = entry.maxTravel;
+    }
+  }
+  maxInternalTravelPx = Math.round(maxInternalTravelPx);
+  const hasSvgScrollScrub = scrubbedSvgCount > 0;
+  const svgDiagramMotion = {
+    totalSvgCount: (s0.svgDiagrams || []).length,
+    scrubbedSvgCount,
+    maxInternalTravelPx,
+    hasSvgScrollScrub,
+    hasIdleSvgSimulation,
+  };
+
+  const hasInnerParallax = hasSvgScrollScrub || transformChangeCount > 0 || (movingMedia.length >= 2 && Math.abs(medianScrollRatio - 1) > 0.15);
 
   const scrollingMedia = {
     totalMediaCount: s0.media.length,
@@ -1577,6 +1764,8 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
     scrollArchetype = 'fixed-chrome-center-reel';
   } else if (s0.hasStickyStage) {
     scrollArchetype = 'sticky-aperture-showcase';
+  } else if (hasSvgScrollScrub) {
+    scrollArchetype = 'scroll-scrubbed-diagram-flow';
   } else if (hasInnerParallax) {
     scrollArchetype = 'editorial-parallax-flow';
   }
@@ -1593,6 +1782,8 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
     `- Chrome Locks: fixedCount=${fixedChrome.fixedCount}, fixedNav=${fixedChrome.fixedNav}, fixedWordmark=${fixedChrome.fixedWordmark}, fixedBottomColophon=${fixedChrome.fixedBottomColophon}`,
     `- Top Ticker: hasTopTicker=${hasTopTicker} (transparentOverlay=${tickerTransparentOverlay}, moved750ms=${tickerMovedPx}px)`,
     `- Recommended Idle Policy: ${recommendedIdleLoopPolicy} (hasIdleMediaLoop=${s0.hasIdleMediaLoop}, hasTypewriterIntro=${s0.hasTypewriterIntro}, hasInfiniteScrollLoop=${hasInfiniteScrollLoop})`,
+    `- Container Layout (1920px probe): ${containerLayout.containerMode}${containerLayout.maxWidthPx ? ` (maxWidth≈${containerLayout.maxWidthPx}px, margins=${containerLayout.leftMarginPx}px/${containerLayout.rightMarginPx}px)` : ''}`,
+    `- SVG Diagram Choreography: scrollScrub=${svgDiagramMotion.hasSvgScrollScrub} (scrubbedSvgs=${svgDiagramMotion.scrubbedSvgCount}, maxTravel=${svgDiagramMotion.maxInternalTravelPx}px, idleSim=${svgDiagramMotion.hasIdleSvgSimulation})`,
   ].join('\n');
 
   // Render 2x2 Live Motion & Scroll Decompile Diagnostic Sheet
@@ -1628,7 +1819,7 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
     pre { margin:0; white-space:pre-wrap; font-family:Consolas,monospace; font-size:11px; line-height:1.5; color:#D1D5DB; }
   </style></head><body>
     <div class="hdr">
-      <div><div class="tag">DESIGNFLOW v0.7.0 · LIVE CDP MOTION &amp; SCROLL PHYSICS DECOMPILER</div><h1>${escapeHtml(urlOrFile)}</h1></div>
+      <div><div class="tag">DESIGNFLOW v0.10.3 · LIVE CDP MOTION &amp; SCROLL PHYSICS DECOMPILER</div><h1>${escapeHtml(urlOrFile)}</h1></div>
       <div class="arch">${escapeHtml(scrollArchetype)} · idle=${escapeHtml(recommendedIdleLoopPolicy)}</div>
     </div>
     <div class="main">
@@ -1639,7 +1830,9 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
           <div class="kv">
             <span>fixedCount</span><strong>${fixedChrome.fixedCount}</strong>
             <span>fixedNav / Wordmark</span><strong>${fixedChrome.fixedNav} / ${fixedChrome.fixedWordmark}</strong>
+            <span>containerMode (1920w)</span><strong>${containerLayout.containerMode}${containerLayout.maxWidthPx ? ` (${containerLayout.maxWidthPx}px)` : ''}</strong>
             <span>movingMedia / Ratio</span><strong>${movingMedia.length} / ${medianScrollRatio}x</strong>
+            <span>svgScrollScrub / Travel</span><strong>${svgDiagramMotion.scrubbedSvgCount} (${svgDiagramMotion.maxInternalTravelPx}px)</strong>
             <span>centerCol (x / w)</span><strong>${medianCenterPct}% / ${medianWidthPct}%</strong>
             <span>infiniteLoop / dupRatio</span><strong>${hasInfiniteScrollLoop} (${s0.duplicateMediaRatio}x)</strong>
             <span>topTicker / transparent</span><strong>${hasTopTicker} / ${tickerTransparentOverlay}</strong>
@@ -1665,6 +1858,8 @@ async function decompileLiveMotionViaCdp(urlOrFile, outDir, { width = 1440, heig
     docHeight: s0.docHeight,
     scrollArchetype,
     recommendedIdleLoopPolicy,
+    containerLayout,
+    svgDiagramMotion,
     fixedChrome,
     scrollingMedia,
     topTicker: {
@@ -1731,6 +1926,12 @@ async function cmdDecompile() {
   const motionBlueprint = resolvedLiveUrl
     ? await decompileLiveMotionViaCdp(resolvedLiveUrl, path.join(outDir, 'motion'), { width: 1440, height: 810 })
     : null;
+
+  if (motionBlueprint?.containerLayout?.containerMode === 'centered-max-width' && motionBlueprint.containerLayout.maxWidthPx) {
+    invariantCraftRules.push(
+      `Container Constraint: Center the page layout inside a max-width ~${motionBlueprint.containerLayout.maxWidthPx}px editorial container with quiet outer margins on wide viewports (do NOT stretch content 100vw edge-to-edge).`
+    );
+  }
 
   const visualKeyframePromptBlock = [
     `## Ceiling Visual-First Keyframe Contract`,
@@ -2990,6 +3191,8 @@ async function cmdAuditScroll() {
       // Sweep scroll positions to detect stuck-invisible headings/copy and live parallax delta
       const media = Array.from(document.querySelectorAll('img, video, canvas'));
       const transformsPerMedia = media.map(() => new Set());
+      const svgTargets = Array.from(document.querySelectorAll('svg [data-scroll-scrub], svg g[transform], svg g[class]')).slice(0, 64);
+      const statesPerSvgTarget = svgTargets.map(() => new Set());
       const mediaTopMins = media.map(() => Infinity);
       const mediaTopMaxs = media.map(() => -Infinity);
       const stuckSet = new Set();
@@ -3021,6 +3224,14 @@ async function cmdAuditScroll() {
             if (mr.top < mediaTopMins[idx]) mediaTopMins[idx] = mr.top;
             if (mr.top > mediaTopMaxs[idx]) mediaTopMaxs[idx] = mr.top;
           }
+        });
+
+        svgTargets.forEach((st, idx) => {
+          const parentSvg = st.closest('svg');
+          const pr = parentSvg ? parentSvg.getBoundingClientRect() : null;
+          const sr = st.getBoundingClientRect();
+          const relY = pr ? Math.round((sr.top - pr.top) / 2) : 0;
+          statesPerSvgTarget[idx].add((st.getAttribute('transform') || '') + '|' + getComputedStyle(st).transform + '|' + relY);
         });
       }
 
@@ -3125,7 +3336,16 @@ async function cmdAuditScroll() {
         infiniteAnimations.push({ selector, animationName: animName, isTicker, isMediaOrHero });
       }
 
-      const parallaxMediaCount = transformsPerMedia.filter((set) => set.size >= 2).length;
+      const scrubbedParentSvgs = new Set();
+      svgTargets.forEach((st, idx) => {
+        if (statesPerSvgTarget[idx].size >= 2) {
+          const parentSvg = st.closest('svg');
+          if (parentSvg) scrubbedParentSvgs.add(parentSvg);
+        }
+      });
+      const svgScrollScrubCount = scrubbedParentSvgs.size;
+      const rasterParallaxCount = transformsPerMedia.filter((set) => set.size >= 2).length;
+      const parallaxMediaCount = rasterParallaxCount + svgScrollScrubCount;
       const pre = document.createElement('pre');
       pre.id = 'ceiling-json';
       pre.textContent = JSON.stringify({
@@ -3135,6 +3355,7 @@ async function cmdAuditScroll() {
         layoutThrashTransitions,
         stuckInvisibleTexts: Array.from(stuckSet),
         stuckInvisibleTextCount: stuckSet.size,
+        svgScrollScrubCount,
         parallaxMediaCount,
         centerReelScrollTravelPx,
         bodyScrollArchetype,
