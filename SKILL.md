@@ -3,7 +3,7 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.13.0 (REA × CDP Scene Graph × Continuous Scroll Trajectory × Genre Journey Flow)
+# DesignFlow / Ceiling-Taste v0.14.0 (Full-Page Uncut REA × CDP × Font/Hierarchy/Whitespace Token Planner × Continuous Trajectory)
 
 **Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 
@@ -37,7 +37,7 @@ node scripts/ceiling-taste.mjs --story-blueprint \
   Lock multi-step task paths (`<= 5` steps, `maxFittsId <= 6.2`, active wayfinding, back-restoration) AND generate 3-tier CSS (`Primitive → Semantic → Component` + Dark Parity) before building multi-screen apps:
 ```bash
 node scripts/ceiling-taste.mjs --flow-blueprint --profile task-tool --intent "자산 추가 여정" --steps "대시보드,거래추가,입력후저장,Esc복원" --out .ceiling/stage0-flow
-node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --out .ceiling/stage0-system
+node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" [--live-blueprint .ceiling/stage1-live/live-reference-blueprint.json] [--topic "<topic>"] [--font-display "<font>"] [--font-ui "<font>"] --out .ceiling/stage0-system
 ```
 
 ## Stage 0 — Diverse Live Gallery Harvest & Interactive Visual Reference Picker (`--harvest` + `--pick-refs`)

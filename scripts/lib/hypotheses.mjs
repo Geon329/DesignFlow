@@ -139,6 +139,14 @@ const HYPOTHESIS_CATALOG = {
     hypothesis: '불규칙한 padding/gap 수치를 4px/8px 배수 스페이싱 토큰(4, 8, 12, 16, 24, 32px)으로 정렬하세요.',
     verificationTask: '인접 카드와 섹션의 내·외부 여백 리듬이 눈으로 보아도 균일하게 맞는지 확인하세요.',
   },
+  ASSET_TRUNCATED_EDGE_CROP: {
+    hypothesis: '뷰포트 경계에 반쯤 잘린 스트립(예: 1200×110)을 크롭해 본문 섹션에 쓰지 말고, 온전한 표지·도판 에셋으로 교체하세요.',
+    verificationTask: '모든 섹션 이미지의 상·하단이 잘림 없이 완전한 개체(표지 전체·온전한 사진)로 렌더링되는지 확인하세요.',
+  },
+  WHITESPACE_CRAMPED_SECTIONS: {
+    hypothesis: '에디토리얼 섹션 상하 패딩(--section-pad-y)을 최소 56~88px 이상으로 확보해 섹션 간 호흡 여백과 위계 분리를 명확히 만드세요.',
+    verificationTask: '0%→100% 전체 스크롤 뷰에서 각 섹션 전환부에 답답함 없이 충분한 호흡 여백이 느껴지는지 확인하세요.',
+  },
 
   // Interaction: State Design, IxD, Mobile Ergonomics, Deep A11y (--audit-interaction)
   IXD_ZERO_HOVER_AFFORDANCE: {

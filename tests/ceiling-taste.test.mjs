@@ -2373,3 +2373,163 @@ test('v0.13.0: decompile-live combines REA event/execution forensics with CDP Vi
   assert.equal(bp.inferredCapabilities.hasHeroCanvasOrVideo, true);
   assert.ok(fs.existsSync(path.join(outDir, 'live-decompile-sheet.png')));
 });
+
+test('32. v0.14.0 --decompile-live captures fullPageUncutPng and extracts fullPageDesignGrammar across bands', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v014-fullpage-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  writePng(path.join(siteDir, 'cover.png'), 420, 620, () => [90, 40, 40, 255]);
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      body { margin:0; background:#ffffff; color:#182114; font-family:"Georgia", serif; }
+      header { background:#415A2F; color:#F8F7EE; padding:24px; }
+      nav a { font-family:"Arial", sans-serif; text-transform:uppercase; letter-spacing:2px; color:#F8F7EE; }
+      h1 { font-family:"Georgia", serif; font-size:40px; }
+      section.s1 { background:#FFFFFF; padding:80px 32px; }
+      section.s2 { background:#F4EFE8; padding:72px 32px; }
+      footer { background:#000000; color:#FFFFFF; padding:64px 32px; }
+      figcaption { text-align:left; }
+      figcaption .auth { font-style:italic; }
+    </style></head><body>
+      <header><nav><a href="#s1">Books</a></nav><h1>Linden House</h1></header>
+      <main>
+        <section id="s1" class="s1"><div style="max-width:1140px;margin:0 auto;"><h2>New Releases</h2><figure><img src="cover.png" alt="Book cover" /><figcaption><p>Winter Garden</p><p class="auth">Mara Vane</p></figcaption></figure></div></section>
+        <section id="s2" class="s2"><div style="max-width:1140px;margin:0 auto;"><h2>Favourites</h2><p>Essential twentieth-century novels and essays rendered with bespoke cloth bindings.</p></div></section>
+      </main>
+      <footer><p>Linden Colophon</p></footer>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'live-out');
+  await exec(process.execPath, [cli, '--decompile-live', '--url', siteDir, '--out', outDir], { timeout: 60000 });
+  const bp = JSON.parse(fs.readFileSync(path.join(outDir, 'live-reference-blueprint.json'), 'utf8'));
+  assert.ok(fs.existsSync(bp.paths.fullPageUncutPng), 'fullpage-uncut.png must exist');
+  assert.ok(bp.fullPageDesignGrammar, 'fullPageDesignGrammar must be present');
+  assert.ok(bp.fullPageDesignGrammar.surfaceProgression.length >= 3, 'must record multiple surface bands');
+  assert.ok(bp.fullPageDesignGrammar.whitespacePlan.distinctSurfaceHexes.includes('#415A2F'));
+  assert.ok(bp.fullPageDesignGrammar.whitespacePlan.distinctSurfaceHexes.includes('#000000'));
+  assert.equal(bp.fullPageDesignGrammar.typographyHierarchy.cardCaptionAlign, 'left');
+  assert.equal(bp.fullPageDesignGrammar.typographyHierarchy.hasRomanItalicCaptionPairing, true);
+});
+
+test('33. v0.14.0 --system-blueprint inherits fullPageDesignGrammar into topic/font/hierarchy/whitespace CSS tokens', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v014-sysbp-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fakeLivePath = path.join(root, 'live-reference-blueprint.json');
+  fs.writeFileSync(
+    fakeLivePath,
+    JSON.stringify({
+      fullPageDesignGrammar: {
+        surfaceProgression: [
+          { index: 1, tag: 'section', selectorHint: 'section#hero', bgHex: '#415A2F', paddingTopPx: 72, paddingBottomPx: 72 },
+          { index: 2, tag: 'section', selectorHint: 'section#shelf', bgHex: '#FFFFFF', paddingTopPx: 84, paddingBottomPx: 84 },
+          { index: 3, tag: 'footer', selectorHint: 'footer#colophon', bgHex: '#000000', paddingTopPx: 64, paddingBottomPx: 64 },
+        ],
+        fontPairingPlan: { displayFont: 'Cormorant Garamond', bodyFont: 'Cormorant Garamond', navFont: 'Jost', italicFont: 'Cormorant Garamond' },
+        typographyHierarchy: { sectionHeadingAlign: 'center', cardCaptionAlign: 'left', hasRomanItalicCaptionPairing: true, navTextTransform: 'uppercase', navLetterSpacingPx: 2.2, h1Px: 42, h2MedianPx: 22, bodyMedianPx: 18, captionTitlePx: 17, captionSubPx: 16 },
+        whitespacePlan: { maxContainerWidthPx: 1140, minSectionPadY: 64, medianSectionPadY: 78, bandCount: 3, distinctSurfaceHexes: ['#415A2F', '#FFFFFF', '#000000'] },
+      },
+    }),
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'sys-out');
+  await exec(
+    process.execPath,
+    [cli, '--system-blueprint', '--live-blueprint', fakeLivePath, '--topic', 'Literary Press', '--profile', 'narrative-funnel', '--out', outDir],
+    { timeout: 30000 }
+  );
+
+  const bp = JSON.parse(fs.readFileSync(path.join(outDir, 'system-blueprint.json'), 'utf8'));
+  const css = fs.readFileSync(path.join(outDir, 'system-tokens.css'), 'utf8');
+  assert.equal(bp.topic, 'Literary Press');
+  assert.equal(bp.typographyPlan.displayFont, 'Cormorant Garamond');
+  assert.equal(bp.typographyPlan.uiFont, 'Jost');
+  assert.equal(bp.typographyPlan.captionAlign, 'left');
+  assert.equal(bp.whitespacePlan.sectionPadY, 78);
+  assert.match(css, /--font-display:\s*"Cormorant Garamond"/);
+  assert.match(css, /--font-ui:\s*"Jost"/);
+  assert.match(css, /--bg-band-1:\s*#415A2F/i);
+  assert.match(css, /--bg-band-3:\s*#000000/i);
+  assert.match(css, /--section-pad-y:\s*78px/);
+});
+
+test('34. v0.14.0 --audit-craft catches half-cropped edge strip images (ASSET_TRUNCATED_EDGE_CROP) and passes full covers', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v014-crop-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const badDir = path.join(root, 'bad');
+  const goodDir = path.join(root, 'good');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.mkdirSync(goodDir, { recursive: true });
+  writePng(path.join(badDir, 'strip.png'), 1200, 100, () => [80, 90, 75, 255]);
+  writePng(path.join(goodDir, 'cover.png'), 420, 620, () => [80, 90, 75, 255]);
+
+  const baseCss = ':root{--bg-c:#ffffff;--ink-c:#182114;} body{margin:0;background:var(--bg-c);color:var(--ink-c);font-family:"Georgia",serif;} section{padding:64px 24px;}';
+  fs.writeFileSync(
+    path.join(badDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>${baseCss}</style></head><body><main><section><h1>Deluxes</h1><figure><img src="strip.png" width="1200" height="100" alt="Clipped strip" /></figure></section></main></body></html>`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(goodDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>${baseCss}</style></head><body><main><section><h1>Deluxes</h1><figure><img src="cover.png" width="210" height="310" alt="Full cloth cover" /></figure></section></main></body></html>`,
+    'utf8'
+  );
+
+  await assert.rejects(
+    exec(process.execPath, [cli, '--audit-craft', '--target', badDir, '--profile', 'narrative-funnel', '--strict', '--out', path.join(root, 'out-bad')], { timeout: 40000 })
+  );
+  const badReport = JSON.parse(fs.readFileSync(path.join(root, 'out-bad', 'craft-audit.json'), 'utf8'));
+  assert.ok(badReport.violations.some((v) => v.code === 'ASSET_TRUNCATED_EDGE_CROP'));
+
+  await exec(process.execPath, [cli, '--audit-craft', '--target', goodDir, '--profile', 'narrative-funnel', '--strict', '--out', path.join(root, 'out-good')], { timeout: 40000 });
+  const goodReport = JSON.parse(fs.readFileSync(path.join(root, 'out-good', 'craft-audit.json'), 'utf8'));
+  assert.equal(goodReport.craftPass, true);
+  assert.equal(goodReport.violations.some((v) => v.code === 'ASSET_TRUNCATED_EDGE_CROP'), false);
+});
+
+test('35. v0.14.0 --floor-gate does not penalize unboxed book shelves or tracked uppercase nav links', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v014-floor-cal-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  writePng(path.join(siteDir, 'book.png'), 420, 620, () => [140, 45, 45, 255]);
+
+  const figs = [1, 2, 3, 4, 5]
+    .map((n) => `<figure style="margin:0;"><img src="book.png" width="180" height="260" alt="Volume ${n}" style="width:100%;height:auto;display:block;" /><figcaption>Title ${n}</figcaption></figure>`)
+    .join('');
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      body { margin:0; background:#ffffff; color:#182114; font-family:"Georgia",serif; }
+      header { padding:24px; text-align:center; }
+      nav { display:flex; flex-wrap:wrap; justify-content:center; gap:16px; }
+      nav a { text-transform:uppercase; letter-spacing:2px; font-size:13px; font-family:"Arial",sans-serif; color:#182114; text-decoration:none; min-height:44px; min-width:44px; display:inline-flex; align-items:center; }
+      nav a:focus-visible { outline:2px solid #182114; outline-offset:2px; }
+      .shelf { max-width:1140px; margin:0 auto; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:24px; padding:48px 24px; }
+      @media (max-width: 768px) { .shelf { grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; } }
+    </style></head><body>
+      <header>
+        <h1>Press Folio Showcase</h1>
+        <nav aria-label="Main">
+          <a href="#s1">Authors</a><a href="#s1">Books</a><a href="#s1">Essays</a><a href="#s1">Store</a><a href="#s1">About</a>
+        </nav>
+      </header>
+      <main id="s1"><section class="shelf">${figs}</section></main>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'floor-out');
+  await exec(process.execPath, [cli, '--floor-gate', '--target-dir', siteDir, '--out', outDir, '--strict'], { timeout: 60000 });
+  const domReport = JSON.parse(fs.readFileSync(path.join(outDir, 'dom-audit.json'), 'utf8'));
+  const codes = (domReport.items[0]?.domIssues || []).map((x) => x.code);
+  assert.equal(codes.includes('equal-weight-grid'), false, 'unboxed book shelf must not trigger equal-weight-grid');
+  assert.equal(codes.includes('mono-corner-stamp-slop'), false, 'uppercase nav links must not trigger mono-corner-stamp-slop');
+});
+

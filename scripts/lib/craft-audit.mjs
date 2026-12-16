@@ -227,7 +227,48 @@ export async function runAuditCraft({
         const offGridSamples = spacingSamples.filter((px) => !FINE_ALLOWED.has(px) && px % 4 !== 0);
         const offGridSpacingRatio = spacingSamples.length ? Number((offGridSamples.length / spacingSamples.length).toFixed(2)) : 0;
 
+        // 5. Truncated Edge-Crop Media & Editorial Section Whitespace Rhythm
+        const truncatedStripImages = [];
+        document.querySelectorAll('main img, section img, figure img').forEach((img) => {
+          if (!isVisible(img)) return;
+          if (img.getAttribute('data-decorative-divider') === 'true') return;
+          const r = img.getBoundingClientRect();
+          if (r.width < 320 || r.height <= 0) return;
+          const natW = Number(img.naturalWidth || 0);
+          const natH = Number(img.naturalHeight || 0);
+          const renRatio = r.width / Math.max(1, r.height);
+          const natRatio = natW > 0 && natH > 0 ? natW / natH : 0;
+          const isTruncatedRender = renRatio >= 5.0 && r.height < 220;
+          const isTruncatedNatural = natRatio >= 5.0 && natH > 0 && natH < 220;
+          if (isTruncatedRender || isTruncatedNatural) {
+            truncatedStripImages.push({
+              src: (img.getAttribute('src') || '').slice(0, 80),
+              rendered: Math.round(r.width) + 'x' + Math.round(r.height),
+              natural: natW + 'x' + natH,
+            });
+          }
+        });
+
+        const sectionPadYSamples = [];
+        document.querySelectorAll('section').forEach((sec) => {
+          if (!isVisible(sec)) return;
+          const r = sec.getBoundingClientRect();
+          if (r.height < 180) return;
+          const cs = getComputedStyle(sec);
+          const pad = Math.round(((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)) * 0.5);
+          sectionPadYSamples.push(pad);
+        });
+        sectionPadYSamples.sort((a, b) => a - b);
+        const medianSectionPadY = sectionPadYSamples.length
+          ? sectionPadYSamples[Math.floor(sectionPadYSamples.length / 2)]
+          : null;
+
         return {
+          mediaIntegrity: {
+            truncatedStripImages,
+            sectionCount: sectionPadYSamples.length,
+            medianSectionPadY,
+          },
           typography: {
             fontFamilies: Array.from(fontSet).slice(0, 10),
             fontFamilyCount: fontSet.size,
@@ -287,6 +328,25 @@ export async function runAuditCraft({
   const w = craftTelemetry.writing;
   const ic = craftTelemetry.iconography;
   const ds = craftTelemetry.designSystem;
+  const mi = craftTelemetry.mediaIntegrity || { truncatedStripImages: [], sectionCount: 0, medianSectionPadY: null };
+
+  if (mi.truncatedStripImages && mi.truncatedStripImages.length > 0) {
+    const sample = mi.truncatedStripImages[0];
+    addViolation(
+      'ASSET_TRUNCATED_EDGE_CROP',
+      20,
+      `${mi.truncatedStripImages.length} half-cropped strip image(s) detected (e.g. ${sample.src} rendered=${sample.rendered}, natural=${sample.natural})`,
+      true
+    );
+  }
+  if (profile === 'narrative-funnel' && mi.sectionCount >= 3 && mi.medianSectionPadY !== null && mi.medianSectionPadY < 40) {
+    addViolation(
+      'WHITESPACE_CRAMPED_SECTIONS',
+      8,
+      `Editorial median vertical section padding is ${mi.medianSectionPadY}px (< 40px breather rhythm)`,
+      false
+    );
+  }
 
   if (t.fontFamilyCount >= 4) {
     addViolation('TYPO_FONT_CHAOS', 10, `fontFamilyCount=${t.fontFamilyCount} (${t.fontFamilies.slice(0, 4).join(', ')})`, false);

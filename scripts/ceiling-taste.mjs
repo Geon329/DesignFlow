@@ -4963,12 +4963,26 @@ async function cmdAuditTrajectory() {
 
 async function cmdSystemBlueprint() {
   const blueprintPath = getFlag('--blueprint', null);
+  const liveBlueprintPath = getFlag('--live-blueprint', null);
+  const topic = getFlag('--topic', null);
+  const fontDisplay = getFlag('--font-display', null);
+  const fontBody = getFlag('--font-body', null);
+  const fontUi = getFlag('--font-ui', null);
+  const captionAlign = getFlag('--caption-align', null);
+  const sectionPadY = getFlag('--section-pad-y', null);
   const brandAccent = getFlag('--accent', '#2454dc');
   const polarity = getFlag('--polarity', 'dual');
   const profile = getFlag('--profile', 'task-tool');
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'system-blueprint')));
   return await runSystemBlueprint({
     blueprintPath,
+    liveBlueprintPath,
+    topic,
+    fontDisplay,
+    fontBody,
+    fontUi,
+    captionAlign,
+    sectionPadY,
     brandAccent,
     polarity,
     profile,
@@ -5061,13 +5075,13 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.13.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.14.0 Usage:
   node ceiling-taste.mjs --decompile-live (--url <urlOrHtmlOrDir> | --cdp-endpoint <http://127.0.0.1:PORT> [--url <targetFilter>]) [--size 1440x900] [--max-selectors 12] --out <dir>
   node ceiling-taste.mjs --extract-trajectory (--url <urlOrHtml> | --import-json <probe.json> [--shots-dir <dir>]) [--samples 21] [--size 1440x900] --out <dir>
   node ceiling-taste.mjs --audit-trajectory --target <htmlOrDirOrUrl> --reference <trajectory.json> [--archetype auto|portfolio-immersion|task-tool|technical-manual] [--strict] --out <dir>
   node ceiling-taste.mjs --ux-blueprint --features <csvOrJson> [--profile task-tool|narrative-funnel] [--mode greenfield|brownfield] [--intent <text>] --out <dir>
   node ceiling-taste.mjs --flow-blueprint --steps <csvOrJson> [--profile task-tool|narrative-funnel] [--intent <text>] --out <dir>
-  node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
+  node ceiling-taste.mjs --system-blueprint [--blueprint <blueprint.json>] [--live-blueprint <live-reference-blueprint.json>] [--topic <text>] [--font-display <name>] [--font-body <name>] [--font-ui <name>] [--caption-align left|center] [--section-pad-y <px>] [--accent <#hex>] [--polarity dual|light|dark] [--profile task-tool|narrative-funnel] --out <dir>
   node ceiling-taste.mjs --story-blueprint (--claims <csvOrJson> | --beats <jsonFile>) [--intent <text>] [--plumb-lines <csvPct>] [--idle-loop forbid|ticker-only|ambient] [--motion-choreography <csv>] [--blueprint <blueprint.json>] [--motion-blueprint <motion-blueprint.json>] [--allow-multi-pin] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-ux --target <htmlOrDirOrUrl> [--baseline <htmlOrDirOrUrl>] [--profile task-tool|narrative-funnel] [--strict] --out <dir>
   node ceiling-taste.mjs --audit-craft --target <htmlOrDirOrUrl> [--profile task-tool|narrative-funnel] [--strict] --out <dir>

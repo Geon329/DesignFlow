@@ -1,4 +1,4 @@
-# DesignFlow — Full-Spectrum UX · Flow · Design System · REA×CDP Live Decompiler · Floor × Ceiling Harness (`v0.13.0`)
+# DesignFlow — Full-Spectrum UX · Flow · Design System · Full-Page REA×CDP Live Decompiler · Floor × Ceiling Harness (`v0.14.0`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
@@ -65,7 +65,7 @@ npm run install-skill
 ```powershell
 node scripts/ceiling-taste.mjs --ux-blueprint --profile task-tool --mode brownfield --intent "자산록 대시보드" --features "총 순자산,자산 배분,보유종목 표,거래 등록 폼,CSV 가져오기" --out .ceiling/stage0-ux
 node scripts/ceiling-taste.mjs --flow-blueprint --profile task-tool --intent "거래 기록 추가" --steps "대시보드,거래추가,입력후저장,Esc복원" --out .ceiling/stage0-flow
-node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --out .ceiling/stage0-system
+node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --topic "Editorial Publishing" --font-display "Cormorant Garamond" --font-ui "Jost" --out .ceiling/stage0-system
 node scripts/ceiling-taste.mjs --story-blueprint --intent "제품 런치 내러티브" --claims "핵심 선언,현장 포착 트립틱,정밀 사양 모노그래프,배치 예약" --plumb-lines "2.1,34.3,66.7" --idle-loop forbid --strict --out .ceiling/stage0-story
 ```
 
@@ -101,4 +101,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ce
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 와이드 컨테이너/SVG 스크롤 분해 · `trajectory-v2` 궤적/오클루전 · `REA × CDP` 라이브 역컴파일(`--decompile-live`) · Flow 자동 주행 · 3계층 디자인 시스템/다크모드 · Craft · Interaction · Brownfield 보존 게이트 포함 총 31개 테스트)
+(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 와이드 컨테이너/SVG 스크롤 분해 · `trajectory-v2` 궤적/오클루전 · `REA × CDP` 비절단 전페이지 역컴파일(`--decompile-live`) · 폰트/위계/여백 토큰 설계(`--system-blueprint`) · 경계 잘림(`ASSET_TRUNCATED_EDGE_CROP`) 방지 · Flow/Craft/Interaction 게이트 포함 총 35개 테스트)

@@ -243,6 +243,25 @@ async function withSharedCdpEndpoint(
       return outPng;
     };
 
+    const captureFullPagePng = async (outPng, docH = height, vw = width) => {
+      fs.mkdirSync(path.dirname(outPng), { recursive: true });
+      try {
+        const baseH = Math.max(1, Number(height) || 900);
+        const baseW = Math.max(1, Number(vw || width) || 1440);
+        const cappedH = Math.max(baseH, Math.min(14000, Math.round(docH || baseH)));
+        const shot = await send('Page.captureScreenshot', {
+          format: 'png',
+          captureBeyondViewport: true,
+          fromSurface: true,
+          clip: { x: 0, y: 0, width: baseW, height: cappedH, scale: 1 },
+        });
+        fs.writeFileSync(outPng, Buffer.from(shot.data, 'base64'));
+        return outPng;
+      } catch {
+        return await capturePng(outPng);
+      }
+    };
+
     const evalJs = async (expression) => {
       const res = await send('Runtime.evaluate', {
         expression: `(async () => { return (${expression}); })()`,
@@ -264,6 +283,7 @@ async function withSharedCdpEndpoint(
       send,
       evalJs,
       capturePng,
+      captureFullPagePng,
     });
   } finally {
     try { ws?.close(); } catch {}
@@ -939,7 +959,7 @@ export async function runDecompileLive({
   const runInsideTarget = async (resolvedInputUrl) =>
     withSharedCdpEndpoint(
       { targetUrl: resolvedInputUrl, cdpEndpointArg, width, height, findBrowser },
-      async ({ httpEndpoint, targetId, pageUrl, allowedOrigin, attachedOnly, send, evalJs, capturePng }) => {
+      async ({ httpEndpoint, targetId, pageUrl, allowedOrigin, attachedOnly, send, evalJs, capturePng, captureFullPagePng }) => {
         const originFlags = allowedOrigin ? ['--allowed-origins', allowedOrigin] : [];
 
         // Track A.1 — At-Rest window (t = 0 vs t = 1350ms)
@@ -1010,6 +1030,139 @@ export async function runDecompileLive({
         }
 
         // Track A.2 + B.3 — Arm REA observe-web-execution concurrently while stepping scroll + micro-deltas
+        const fullPageUncutPng = path.join(shotsDir, 'fullpage-uncut.png');
+        await captureFullPagePng(fullPageUncutPng, docHeight, effectiveVw);
+
+        const fullPageDesignGrammar = await evalJs(`(() => {
+          const vw = window.innerWidth || ${effectiveVw};
+          const toHex = (str) => {
+            if (!str || str === 'transparent') return null;
+            const m = /rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)/i.exec(str);
+            if (!m) return null;
+            const a = m[4] !== undefined ? Number(m[4]) : 1;
+            if (a < 0.25) return null;
+            return '#' + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, Math.round(Number(n)))).toString(16).padStart(2, '0')).join('').toUpperCase();
+          };
+          const cleanFont = (ff) => String(ff || '').split(',')[0].replace(/['"]/g, '').trim();
+          const median = (arr) => {
+            if (!arr.length) return 0;
+            const s = [...arr].sort((a, b) => a - b);
+            return s[Math.floor(s.length / 2)];
+          };
+          const bandNodes = Array.from(document.querySelectorAll('header, main > section, main > article, body > section, body > article, section, footer'));
+          const bands = [];
+          const seenTops = [];
+          for (const el of bandNodes) {
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+            const r = el.getBoundingClientRect();
+            if (r.height < 80 || r.width < vw * 0.45) continue;
+            const topDocPx = Math.round(r.top + (window.scrollY || 0));
+            const heightPx = Math.round(r.height);
+            if (seenTops.some((prev) => Math.abs(prev.top - topDocPx) <= 18 && Math.abs(prev.h - heightPx) <= 48)) continue;
+            seenTops.push({ top: topDocPx, h: heightPx });
+            let bgHex = toHex(cs.backgroundColor);
+            if (!bgHex) {
+              const childBg = el.querySelector('[class*="backdrop"], [class*="bg"], .container, div');
+              if (childBg) bgHex = toHex(getComputedStyle(childBg).backgroundColor);
+            }
+            if (!bgHex) bgHex = toHex(getComputedStyle(document.body).backgroundColor) || '#FFFFFF';
+            const pt = Math.round(parseFloat(cs.paddingTop) || 0);
+            const pb = Math.round(parseFloat(cs.paddingBottom) || 0);
+            const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '';
+            bands.push({
+              index: bands.length + 1,
+              tag: el.tagName.toLowerCase(),
+              selectorHint: el.tagName.toLowerCase() + (el.id ? '#' + el.id : cls),
+              topDocPx,
+              heightPx,
+              bgHex,
+              paddingTopPx: pt,
+              paddingBottomPx: pb,
+              verticalPadRatio: +(Math.min(0.65, (pt + pb) / Math.max(1, heightPx))).toFixed(3),
+            });
+          }
+          bands.sort((a, b) => a.topDocPx - b.topDocPx);
+          bands.forEach((b, i) => { b.index = i + 1; });
+
+          const h1El = document.querySelector('h1');
+          const h2Els = Array.from(document.querySelectorAll('h2, h3')).filter((e) => getComputedStyle(e).display !== 'none');
+          const pEls = Array.from(document.querySelectorAll('p')).filter((e) => getComputedStyle(e).display !== 'none' && (e.textContent || '').trim().length > 15);
+          const navEls = Array.from(document.querySelectorAll('nav a, header a, nav button')).filter((e) => getComputedStyle(e).display !== 'none');
+          const italicEls = Array.from(document.querySelectorAll('em, i, figcaption p, p, h2, h3')).filter((e) => {
+            const st = getComputedStyle(e);
+            return st.display !== 'none' && st.fontStyle === 'italic' && (e.textContent || '').trim().length >= 3;
+          });
+
+          const allFontCounts = new Map();
+          document.querySelectorAll('h1, h2, h3, p, a, button, figcaption').forEach((e) => {
+            const st = getComputedStyle(e);
+            if (st.display === 'none') return;
+            const fn = cleanFont(st.fontFamily);
+            if (fn) allFontCounts.set(fn, (allFontCounts.get(fn) || 0) + 1);
+          });
+          const distinctFonts = Array.from(allFontCounts.entries()).sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 6);
+
+          const h2Aligns = h2Els.map((e) => getComputedStyle(e).textAlign || 'left');
+          const centerHeadings = h2Aligns.filter((a) => a.includes('center')).length;
+          const figcaptions = Array.from(document.querySelectorAll('figcaption, .book-item, .card')).filter((e) => getComputedStyle(e).display !== 'none');
+          const capAligns = figcaptions.map((e) => {
+            const tEl = e.querySelector('p, h3, h4, span') || e;
+            return getComputedStyle(tEl).textAlign || 'left';
+          });
+          const leftCaps = capAligns.filter((a) => a.includes('left') || a === 'start').length;
+          const centerCaps = capAligns.filter((a) => a.includes('center')).length;
+          let romanCapPairs = 0;
+          figcaptions.forEach((fc) => {
+            const kids = Array.from(fc.querySelectorAll('p, span, a, h3, h4')).filter((x) => (x.textContent || '').trim().length >= 2);
+            const hasNorm = kids.some((k) => getComputedStyle(k).fontStyle === 'normal');
+            const hasItal = kids.some((k) => getComputedStyle(k).fontStyle === 'italic');
+            if (hasNorm && hasItal) romanCapPairs++;
+          });
+
+          const containerWidths = [];
+          document.querySelectorAll('.container, .elementor-container, main > section > div, header > div').forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width >= 680 && r.width < vw * 0.96) containerWidths.push(Math.round(r.width));
+          });
+          const padYs = bands.filter((b) => b.tag !== 'header').map((b) => Math.round((b.paddingTopPx + b.paddingBottomPx) * 0.5)).filter((v) => v > 0);
+          const firstNav = navEls[0] ? getComputedStyle(navEls[0]) : null;
+          const firstH1 = h1El ? getComputedStyle(h1El) : null;
+          const firstH2 = h2Els[0] ? getComputedStyle(h2Els[0]) : null;
+          const firstP = pEls[0] ? getComputedStyle(pEls[0]) : null;
+
+          return {
+            surfaceProgression: bands.slice(0, 16),
+            fontPairingPlan: {
+              displayFont: firstH1 ? cleanFont(firstH1.fontFamily) : (distinctFonts[0] || 'serif'),
+              headingFont: firstH2 ? cleanFont(firstH2.fontFamily) : (distinctFonts[0] || 'sans-serif'),
+              bodyFont: firstP ? cleanFont(firstP.fontFamily) : (distinctFonts[1] || distinctFonts[0] || 'serif'),
+              navFont: firstNav ? cleanFont(firstNav.fontFamily) : (distinctFonts[0] || 'sans-serif'),
+              italicFont: italicEls[0] ? cleanFont(getComputedStyle(italicEls[0]).fontFamily) : (firstP ? cleanFont(firstP.fontFamily) : 'serif'),
+              distinctFonts,
+            },
+            typographyHierarchy: {
+              sectionHeadingAlign: h2Aligns.length && centerHeadings >= h2Aligns.length * 0.5 ? 'center' : 'left',
+              cardCaptionAlign: capAligns.length ? (leftCaps >= centerCaps ? (centerCaps > 0 && leftCaps === centerCaps ? 'mixed' : 'left') : 'center') : 'left',
+              hasRomanItalicCaptionPairing: romanCapPairs > 0 || italicEls.length > 0,
+              navTextTransform: firstNav ? (firstNav.textTransform || 'none') : 'none',
+              navLetterSpacingPx: firstNav ? +(parseFloat(firstNav.letterSpacing) || 0).toFixed(2) : 0,
+              h1Px: firstH1 ? Math.round(parseFloat(firstH1.fontSize) || 32) : 32,
+              h2MedianPx: Math.round(median(h2Els.map((e) => parseFloat(getComputedStyle(e).fontSize) || 20)) || 20),
+              bodyMedianPx: Math.round(median(pEls.map((e) => parseFloat(getComputedStyle(e).fontSize) || 16)) || 16),
+              captionTitlePx: figcaptions[0] ? Math.round(parseFloat(getComputedStyle(figcaptions[0].querySelector('p,h3,h4,span') || figcaptions[0]).fontSize) || 17) : 17,
+              captionSubPx: italicEls[0] ? Math.round(parseFloat(getComputedStyle(italicEls[0]).fontSize) || 16) : 16,
+            },
+            whitespacePlan: {
+              maxContainerWidthPx: containerWidths.length ? Math.round(median(containerWidths)) : 1140,
+              minSectionPadY: padYs.length ? Math.min(...padYs) : 0,
+              medianSectionPadY: padYs.length ? Math.round(median(padYs)) : 48,
+              bandCount: bands.length,
+              distinctSurfaceHexes: [...new Set(bands.map((b) => b.bgHex).filter(Boolean))],
+            },
+          };
+        })()`);
+
         const execPromise = runReaCommand(
           ['observe-web-execution', httpEndpoint, targetId, ...originFlags, '--observation-ms', '3400'],
           { timeoutMs: 22000 }
@@ -1133,10 +1286,12 @@ export async function runDecompileLive({
           },
           inferredCapabilities,
           replicationContract,
+          fullPageDesignGrammar,
           paths: {
             atRestT0Png,
             atRestT1Png,
             midScrollPng,
+            fullPageUncutPng,
           },
         };
 
@@ -1210,20 +1365,38 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
     .map(([k, v]) => `<span class="cap ${v ? 'on' : 'off'}">${v ? '✓' : '·'} ${escapeHtml(k)}</span>`)
     .join('');
 
+  const fp = report.fullPageDesignGrammar || null;
+  const bandSwatches = fp?.surfaceProgression?.length
+    ? fp.surfaceProgression
+        .slice(0, 8)
+        .map((b) => `<span class="band-chip"><i style="background:${escapeHtml(b.bgHex)};"></i>${escapeHtml(b.selectorHint)} · ${escapeHtml(b.bgHex)} · pad=${Math.round((b.paddingTopPx + b.paddingBottomPx) / 2)}px</span>`)
+        .join('')
+    : '';
+  const grammarSummary = fp
+    ? `<div class="panel" style="margin-bottom:12px;">
+        <h3>Full-Page Design Grammar (Fonts · Hierarchy · Whitespace · Bands)</h3>
+        <div class="stage-meta" style="margin-bottom:6px;">
+          <span>Fonts: Display=${escapeHtml(fp.fontPairingPlan.displayFont)} | Nav=${escapeHtml(fp.fontPairingPlan.navFont)} | Body=${escapeHtml(fp.fontPairingPlan.bodyFont)} | Italic=${escapeHtml(fp.fontPairingPlan.italicFont)}</span>
+          <span>Container≈${fp.whitespacePlan.maxContainerWidthPx}px · MedPadY=${fp.whitespacePlan.medianSectionPadY}px · Heading=${escapeHtml(fp.typographyHierarchy.sectionHeadingAlign)} · Caption=${escapeHtml(fp.typographyHierarchy.cardCaptionAlign)} (Roman/Italic=${fp.typographyHierarchy.hasRomanItalicCaptionPairing})</span>
+        </div>
+        <div class="caps">${bandSwatches}</div>
+      </div>`
+    : '';
+
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
     * { box-sizing:border-box; }
     body { margin:0; padding:22px 26px; background:#0D1017; color:#F3F4F6; font-family:-apple-system,"Segoe UI",sans-serif; }
     .hdr { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #262C38; padding-bottom:10px; margin-bottom:14px; }
     .kpis { display:flex; gap:10px; font-family:Consolas,monospace; font-size:12px; color:#93C5FD; }
-    .shots { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+    .shots { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
     .shot { background:#141821; border:1px solid #262C38; border-radius:7px; padding:7px; }
-    .shot img { width:100%; height:180px; object-fit:cover; display:block; border-radius:4px; background:#fff; }
+    .shot img { width:100%; height:180px; object-fit:cover; object-position:top center; display:block; border-radius:4px; background:#fff; }
     .shot-cap { margin-top:5px; font-size:11px; color:#9CA3AF; font-family:Consolas,monospace; }
     .cols { display:grid; grid-template-columns:1.1fr 0.9fr; gap:14px; margin-bottom:12px; }
     .panel { background:#141821; border:1px solid #262C38; border-radius:8px; padding:12px; }
     h3 { margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:0.06em; color:#93C5FD; }
     .stage-row { margin-bottom:8px; }
-    .stage-meta { display:flex; justify-content:space-between; font-size:11px; font-family:Consolas,monospace; color:#E5E7EB; margin-bottom:3px; }
+    .stage-meta { display:flex; justify-content:space-between; font-size:11px; font-family:Consolas,monospace; color:#E5E7EB; margin-bottom:3px; gap:12px; flex-wrap:wrap; }
     .bar-track { height:10px; background:#1F2937; border-radius:3px; overflow:hidden; }
     .bar-fill { height:100%; background:#3B82F6; border-radius:3px; }
     .stage-tags { font-size:10px; color:#9CA3AF; margin-top:2px; font-family:Consolas,monospace; }
@@ -1235,11 +1408,13 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
     .cap { padding:4px 9px; border-radius:5px; font-size:11px; font-family:Consolas,monospace; }
     .cap.on { background:#10221C; border:1px solid #10B981; color:#6EE7B7; }
     .cap.off { background:#181C26; border:1px solid #374151; color:#6B7280; }
+    .band-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:5px; background:#181C26; border:1px solid #2D3546; font-size:11px; font-family:Consolas,monospace; color:#E5E7EB; }
+    .band-chip i { width:10px; height:10px; border-radius:2px; border:1px solid rgba(255,255,255,0.25); display:inline-block; }
     .empty { font-size:11px; color:#6B7280; padding:6px 0; }
   </style></head><body>
     <div class="hdr">
       <div>
-        <div style="font-size:11px;color:#9CA3AF;letter-spacing:0.06em;">DESIGNFLOW v0.13.0 · REA × CDP VISUAL SCENE GRAPH LIVE DECOMPILER</div>
+        <div style="font-size:11px;color:#9CA3AF;letter-spacing:0.06em;">DESIGNFLOW v0.14.0 · REA × CDP FULL-PAGE VISUAL SCENE GRAPH LIVE DECOMPILER</div>
         <div style="font-size:15px;font-weight:600;margin-top:2px;">${escapeHtml(report.targetUrl)}</div>
       </div>
       <div class="kpis">
@@ -1256,7 +1431,9 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
       <div class="shot"><img src="${fileToDataUri(report.paths.atRestT0Png)}" /><div class="shot-cap">AT REST t=0ms</div></div>
       <div class="shot"><img src="${fileToDataUri(report.paths.atRestT1Png)}" /><div class="shot-cap">AT REST t=1350ms (delta=${report.temporalAtRest.atRestPixelDeltaPct}%, dissolved=${report.temporalAtRest.dissolvedBlockCount})</div></div>
       <div class="shot"><img src="${fileToDataUri(report.paths.midScrollPng)}" /><div class="shot-cap">MID-SCROLL KINEMATICS (lag=${kin.laggingParallaxBgCount}, accel=${kin.acceleratedForegroundCount})</div></div>
+      ${report.paths.fullPageUncutPng ? `<div class="shot"><img src="${fileToDataUri(report.paths.fullPageUncutPng)}" style="object-fit:contain;background:#11151C;" /><div class="shot-cap">FULL-PAGE UNCUT (${ssg.docHeight}px)</div></div>` : ''}
     </div>
+    ${grammarSummary}
     <div class="cols">
       <div class="panel"><h3>Spatial Scene Graph & Alignment Topology</h3>${stageRows}</div>
       <div class="panel">
@@ -1267,5 +1444,5 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
     <div class="caps">${capPills}</div>
   </body></html>`;
 
-  runChromeScreenshotFromHtml(html, sheetPath, { width: 1600, height: 1080, virtualTimeMs: 1800 });
+  runChromeScreenshotFromHtml(html, sheetPath, { width: 1600, height: 1180, virtualTimeMs: 1800 });
 }

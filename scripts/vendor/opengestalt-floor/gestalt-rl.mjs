@@ -4604,7 +4604,14 @@ async function cmdAuditDom() {
           const sameW = boxes.every((r) => Math.abs(r.width - avgW) / Math.max(1, avgW) < 0.06);
           const sameH = boxes.every((r) => Math.abs(r.height - avgH) / Math.max(1, avgH) < 0.08);
           const sameRow = boxes.every((r) => Math.abs(r.top - boxes[0].top) < 16);
-          if (sameW && sameH && sameRow) equalWeightGridCount++;
+          const isUnboxedMediaShelf = kids.every((c) => {
+            const cst = win.getComputedStyle(c);
+            const hasBorder = (parseFloat(cst.borderTopWidth) || 0) > 0 || (parseFloat(cst.borderLeftWidth) || 0) > 0;
+            const bg = String(cst.backgroundColor || 'transparent').toLowerCase();
+            const isTransparentBg = bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)' || /rgba\([^)]+,\s*0\s*\)/.test(bg);
+            return (c.tagName === 'FIGURE' || Boolean(c.querySelector('img'))) && !hasBorder && isTransparentBg;
+          });
+          if (sameW && sameH && sameRow && !isUnboxedMediaShelf) equalWeightGridCount++;
         }
       }
 
@@ -4642,6 +4649,7 @@ async function cmdAuditDom() {
       for (const el of leafEls) {
         if (el.children && el.children.length > 0) continue;
         if (!isVisible(el, win)) continue;
+        if (el.closest('nav') && (el.tagName === 'A' || el.tagName === 'BUTTON')) continue;
         const txt = (el.textContent || '').replace(/\\s+/g, ' ').trim();
         if (txt.length < 2 || txt.length > 56) continue;
         const st = win.getComputedStyle(el);

@@ -4,8 +4,26 @@ import { buildRedesignBrief } from './hypotheses.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function buildSystemTokensCss({ brandAccent = '#2454dc', polarity = 'dual' }) {
-  const lightSurface = `/* DesignFlow v0.9.0 — 3-Tier Design Token & Component State Architecture */
+function buildSystemTokensCss({
+  brandAccent = '#2454dc',
+  polarity = 'dual',
+  fontDisplay = 'Cormorant Garamond',
+  fontBody = 'Cormorant Garamond',
+  fontUi = 'Inter',
+  captionAlign = 'left',
+  sectionPadY = 64,
+  containerMaxPx = 1140,
+  shelfGapPx = 48,
+  surfaceProgression = [],
+}) {
+  const bandTokens = (Array.isArray(surfaceProgression) && surfaceProgression.length
+    ? surfaceProgression.slice(0, 8)
+    : [{ bgHex: '#ffffff' }, { bgHex: '#f6f7f9' }]
+  )
+    .map((b, i) => `  --bg-band-${i + 1}: ${b.bgHex || '#ffffff'};`)
+    .join('\n');
+
+  const lightSurface = `/* DesignFlow v0.14.0 — 3-Tier Design Token, Typography, Hierarchy & Whitespace Architecture */
 :root {
   /* Tier 1: Primitive Tokens */
   --p-neutral-0: #ffffff;
@@ -43,6 +61,16 @@ function buildSystemTokensCss({ brandAccent = '#2454dc', polarity = 'dual' }) {
   --action-danger-hover: var(--p-danger-700);
   --action-danger-ink: var(--p-neutral-0);
   --focus-ring: var(--p-brand-500);
+
+  /* Typography Pairing, Hierarchy & Whitespace Tokens */
+  --font-display: "${fontDisplay}", "Georgia", serif;
+  --font-body: "${fontBody}", "Georgia", serif;
+  --font-ui: "${fontUi}", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --caption-align: ${captionAlign};
+  --section-pad-y: ${Math.max(24, Number(sectionPadY) || 64)}px;
+  --container-max: ${Math.max(720, Number(containerMaxPx) || 1140)}px;
+  --shelf-gap: ${Math.max(20, Number(shelfGapPx) || 48)}px;
+${bandTokens}
 
   /* Tier 3: Component Tokens */
   --btn-radius: var(--p-radius-sm);
@@ -109,6 +137,13 @@ function buildSystemTokensCss({ brandAccent = '#2454dc', polarity = 'dual' }) {
 
 export async function runSystemBlueprint({
   blueprintPath = null,
+  liveBlueprintPath = null,
+  topic = null,
+  fontDisplay = null,
+  fontBody = null,
+  fontUi = null,
+  captionAlign = null,
+  sectionPadY = null,
   brandAccent = '#2454dc',
   polarity = 'dual',
   profile = 'task-tool',
@@ -128,18 +163,84 @@ export async function runSystemBlueprint({
     } catch {}
   }
 
-  const cssContent = buildSystemTokensCss({ brandAccent: resolvedAccent, polarity: resolvedPolarity });
+  let liveGrammar = null;
+  if (liveBlueprintPath && fs.existsSync(path.resolve(liveBlueprintPath))) {
+    try {
+      const liveBp = JSON.parse(fs.readFileSync(path.resolve(liveBlueprintPath), 'utf8'));
+      liveGrammar = liveBp?.fullPageDesignGrammar || null;
+    } catch {}
+  }
+
+  const resolvedDisplayFont = fontDisplay || liveGrammar?.fontPairingPlan?.displayFont || 'Cormorant Garamond';
+  const resolvedBodyFont = fontBody || liveGrammar?.fontPairingPlan?.bodyFont || 'Cormorant Garamond';
+  const resolvedUiFont = fontUi || liveGrammar?.fontPairingPlan?.navFont || 'Inter';
+  const resolvedCaptionAlign = captionAlign || liveGrammar?.typographyHierarchy?.cardCaptionAlign || 'left';
+  const resolvedPadY = Number(sectionPadY) || liveGrammar?.whitespacePlan?.medianSectionPadY || 64;
+  const resolvedContainerMax = liveGrammar?.whitespacePlan?.maxContainerWidthPx || 1140;
+  const resolvedSurfaceProgression = Array.isArray(liveGrammar?.surfaceProgression) ? liveGrammar.surfaceProgression : [];
+
+  const typographyPlan = {
+    displayFont: resolvedDisplayFont,
+    bodyFont: resolvedBodyFont,
+    uiFont: resolvedUiFont,
+    h1Px: liveGrammar?.typographyHierarchy?.h1Px || 40,
+    h2Px: liveGrammar?.typographyHierarchy?.h2MedianPx || 22,
+    bodyPx: liveGrammar?.typographyHierarchy?.bodyMedianPx || 18,
+    captionTitlePx: liveGrammar?.typographyHierarchy?.captionTitlePx || 17,
+    captionSubPx: liveGrammar?.typographyHierarchy?.captionSubPx || 16,
+    captionAlign: resolvedCaptionAlign,
+    romanItalicPairing: Boolean(liveGrammar?.typographyHierarchy?.hasRomanItalicCaptionPairing ?? true),
+    navStyle: `${liveGrammar?.typographyHierarchy?.navTextTransform || 'uppercase'} (${liveGrammar?.typographyHierarchy?.navLetterSpacingPx ?? 2}px tracking)`,
+  };
+  const resolvedShelfGap = Math.max(
+    20,
+    Number(liveGrammar?.whitespacePlan?.shelfGapPx || (profile === 'narrative-funnel' ? 48 : 32))
+  );
+  const whitespacePlan = {
+    containerMaxPx: resolvedContainerMax,
+    sectionPadY: resolvedPadY,
+    shelfGapPx: resolvedShelfGap,
+    surfaceProgression: resolvedSurfaceProgression,
+  };
+  const resolvedTopic = topic || `${profile} design architecture`;
+  const designGrammarPromptBlock = [
+    `## Topic & Design Grammar Plan (${resolvedTopic})`,
+    `- Fonts: Display="${resolvedDisplayFont}", Body="${resolvedBodyFont}", UI/Nav="${resolvedUiFont}"`,
+    `- Hierarchy: Heading=${liveGrammar?.typographyHierarchy?.sectionHeadingAlign || 'center'}, CardCaption=${resolvedCaptionAlign} (Roman+Italic=${typographyPlan.romanItalicPairing}), Nav=${typographyPlan.navStyle}`,
+    `- Whitespace: containerMax=${resolvedContainerMax}px, sectionPadY=${resolvedPadY}px, shelfGap=${resolvedShelfGap}px`,
+    resolvedSurfaceProgression.length
+      ? `- Band Progression: ${resolvedSurfaceProgression.slice(0, 8).map((b) => `${b.selectorHint}(${b.bgHex})`).join(' -> ')}`
+      : '- Band Progression: crisp light canvas alternating soft tonal breather and deep footer',
+  ].join('\n');
+
+  const cssContent = buildSystemTokensCss({
+    brandAccent: resolvedAccent,
+    polarity: resolvedPolarity,
+    fontDisplay: resolvedDisplayFont,
+    fontBody: resolvedBodyFont,
+    fontUi: resolvedUiFont,
+    captionAlign: resolvedCaptionAlign,
+    sectionPadY: resolvedPadY,
+    containerMaxPx: resolvedContainerMax,
+    shelfGapPx: resolvedShelfGap,
+    surfaceProgression: resolvedSurfaceProgression,
+  });
   const cssPath = path.join(outDir, 'system-tokens.css');
   fs.writeFileSync(cssPath, cssContent, 'utf8');
 
   const bp = {
     schemaVersion: 'designflow-system-blueprint-v1',
     profile,
+    topic: resolvedTopic,
     polarity: resolvedPolarity,
     brandAccent: resolvedAccent,
+    typographyPlan,
+    whitespacePlan,
+    designGrammarPromptBlock,
     tiers: {
       primitive: ['--p-neutral-*', '--p-brand-*', '--p-danger-*', '--p-space-1..8 (4px)', '--p-radius-sm..lg'],
-      semantic: ['--bg-canvas', '--bg-surface', '--bg-elevated', '--ink-primary', '--ink-muted', '--action-primary', '--action-danger', '--focus-ring'],
+      semantic: ['--bg-canvas', '--bg-surface', '--bg-elevated', '--ink-primary', '--ink-muted', '--border-subtle', '--action-primary', '--action-danger', '--focus-ring'],
+      grammar: ['--font-display', '--font-body', '--font-ui', '--caption-align', '--section-pad-y', '--container-max', '--bg-band-1..N'],
       component: ['.btn (primary|secondary|ghost|danger × hover/active/focus-visible/disabled)', '.input (focus-visible|invalid|disabled)', '.card (unified --card-radius)', '.field (gap-inner < gap-outer)'],
     },
     cssPath,
@@ -266,7 +367,7 @@ export async function runAuditSystem({
 
         // 1. 3-Tier Semantic Token Architecture & Input/Dark CSS scanning
         const PRIMITIVE_RE = /^--(p-|color-(?:blue|red|green|gray|grey|slate|zinc|neutral|amber|indigo|emerald)-\\d+|blue-|red-|gray-|grey-|slate-|hex-)/i;
-        const SEMANTIC_RE = /^--(bg|surface|paper|canvas|ink|text|fg|border|line|action|accent|primary|secondary|danger|error|success|warn|focus|btn|card|input|modal|drawer|nav|space|gap|pad|radius|font|type|shadow|plumb|gain|loss|chart|muted|brand)/i;
+        const SEMANTIC_RE = /^--(bg|surface|paper|canvas|ink|text|fg|border|line|action|accent|primary|secondary|danger|error|success|warn|focus|btn|card|input|modal|drawer|nav|space|gap|pad|radius|font|type|shadow|plumb|gain|loss|chart|muted|brand|section|container|caption|shelf)/i;
         let primitiveVarCount = 0;
         let semanticVarCount = 0;
         let chainedVarCount = 0;
