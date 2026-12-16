@@ -1,4 +1,4 @@
-# DesignFlow — Full-Spectrum UX · Flow · Design System · Full-Page REA×CDP Live Decompiler · Floor × Ceiling Harness (`v0.14.0`)
+# DesignFlow — Full-Spectrum UX · Flow · Design System · Bidirectional REA×CDP Live Decompiler · Floor × Ceiling Harness (`v0.15.0`)
 
 - **Live UI PoC Demo**: https://geon329.github.io/DesignFlow/ (`ceiling-poc/index.html`)
 
@@ -66,7 +66,7 @@ npm run install-skill
 node scripts/ceiling-taste.mjs --ux-blueprint --profile task-tool --mode brownfield --intent "자산록 대시보드" --features "총 순자산,자산 배분,보유종목 표,거래 등록 폼,CSV 가져오기" --out .ceiling/stage0-ux
 node scripts/ceiling-taste.mjs --flow-blueprint --profile task-tool --intent "거래 기록 추가" --steps "대시보드,거래추가,입력후저장,Esc복원" --out .ceiling/stage0-flow
 node scripts/ceiling-taste.mjs --system-blueprint --polarity dual --accent "#2454dc" --topic "Editorial Publishing" --font-display "Cormorant Garamond" --font-ui "Jost" --out .ceiling/stage0-system
-node scripts/ceiling-taste.mjs --story-blueprint --intent "제품 런치 내러티브" --claims "핵심 선언,현장 포착 트립틱,정밀 사양 모노그래프,배치 예약" --plumb-lines "2.1,34.3,66.7" --idle-loop forbid --strict --out .ceiling/stage0-story
+node scripts/ceiling-taste.mjs --story-blueprint --intent "제품 런치 내러티브" --claims "핵심 선언,현장 포착 트립틱,정밀 사양 모노그래프,배치 예약" --plumb-lines "2.1,34.3,66.7" --idle-loop forbid [--live-blueprint .ceiling/stage1-live/live-reference-blueprint.json] [--allow-multi-pin] --strict --out .ceiling/stage0-story
 ```
 
 ### Stage 0~3 — 전 장르 레퍼런스 수집(`--source diverse`) · 웹 피커(`--pick-refs`) · 공간/모션 역컴파일 · 광학 비교
@@ -89,7 +89,7 @@ node scripts/ceiling-taste.mjs --audit-craft --target . --profile task-tool --st
 node scripts/ceiling-taste.mjs --audit-interaction --target . --profile task-tool --strict --out .ceiling/stage4-interaction
 node scripts/ceiling-taste.mjs --audit-flow --target . [--flow .ceiling/stage0-flow/flow-blueprint.json] --profile task-tool --strict --out .ceiling/stage4-flow
 node scripts/ceiling-taste.mjs --audit-system --target . --profile task-tool [--check-dark] --strict --out .ceiling/stage4-system
-node scripts/ceiling-taste.mjs --audit-scroll --html ./index.html --steps 7 --size 1440x810 --story-blueprint .ceiling/stage0-story/story-blueprint.json --strict --out .ceiling/stage4-scroll-motion
+node scripts/ceiling-taste.mjs --audit-scroll --html ./index.html --steps 7 --size 1440x810 --story-blueprint .ceiling/stage0-story/story-blueprint.json [--allow-multi-pin] --strict --out .ceiling/stage4-scroll-motion
 node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ceiling/stage0-story/story-blueprint.json --scroll-audit .ceiling/stage4-scroll-motion/scroll-audit.json --out .ceiling/stage4-floor --motion --strict
 ```
 
@@ -101,4 +101,4 @@ node scripts/ceiling-taste.mjs --floor-gate --target-dir . --story-blueprint .ce
 cd D:\DesignFlow
 npm test
 ```
-(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 와이드 컨테이너/SVG 스크롤 분해 · `trajectory-v2` 궤적/오클루전 · `REA × CDP` 비절단 전페이지 역컴파일(`--decompile-live`) · 폰트/위계/여백 토큰 설계(`--system-blueprint`) · 경계 잘림(`ASSET_TRUNCATED_EDGE_CROP`) 방지 · Flow/Craft/Interaction 게이트 포함 총 35개 테스트)
+(`tests/ceiling-taste.test.mjs` — 6대 갤러리 피커 · 프리로더 자동 대기 · 양방향(`DOWN`/`UP`) 스크롤 역분석/감사 · 고신장 다단계 섹션 Phase 프로브 · 속도 관성 탐지 · `--allow-multi-pin` · `trajectory-v2` · `REA × CDP` 전페이지 역컴파일 · Flow/Craft/Interaction 게이트 포함 총 39개 테스트)

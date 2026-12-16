@@ -3,7 +3,7 @@ name: ceiling-taste
 description: DesignFlow UX Cognitive Budget + Visual-First Ceiling Aesthetic Engine + OpenGestalt CDP Engineering Floor Gate. Trigger when designing or building websites or web apps (task-tool dashboards, SaaS, editorial/narrative funnels) — enforces L1->L2->L3 progressive disclosure before coding (--ux-blueprint), harvests live S-tier references, decompiles spatial proportions, locks Visual-First Keyframes onto a 10% grid with 1:1 Optical Diff, and enforces UX Cognitive Load (--audit-ux) + Chrome CDP Floor QA (--floor-gate).
 ---
 
-# DesignFlow / Ceiling-Taste v0.14.0 (Full-Page Uncut REA × CDP × Font/Hierarchy/Whitespace Token Planner × Continuous Trajectory)
+# DesignFlow / Ceiling-Taste v0.15.0 (Bidirectional DOWN/UP Scroll × Multi-Phase Section Probe × Full-Page REA × CDP Decompiler)
 
 **Core Law:** Never dump an entire DB schema, form, or 8+ table rows onto an initial overview screen (`L3 Deferred`), never build a narrative landing page as a disconnected pile of `100vh` PPT slides, and never design in HTML/CSS boxes before locking proportions. Split UX & architecture first (`--ux-blueprint` + `--flow-blueprint` + `--system-blueprint` for `task-tool`, OR `--story-blueprint` for `narrative-funnel`), lock Visual Keyframes onto a **Unified Plumb-Line Grid** (when Greenfield), then pass `--audit-ux --strict`, `--audit-craft --strict`, `--audit-interaction --strict`, `--audit-flow --strict`, `--audit-system --strict`, `--audit-scroll --strict`, and `--floor-gate --strict`. Each audit emits ANMOK-style **Top-2 Redesign Hypotheses + Verification Task (`redesignBrief`)**.
 

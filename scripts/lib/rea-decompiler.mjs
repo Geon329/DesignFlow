@@ -930,9 +930,169 @@ function summarizeReaExecution(execData) {
   return fnList.slice(0, 40);
 }
 
+function sampleLandmarkStatesJs() {
+  return `(() => {
+    const sy = Math.round(window.scrollY || window.pageYOffset || 0);
+    const nodes = Array.from(document.querySelectorAll('header, nav, section, footer, h1, h2, video, img, figure, [class*="sticky"], [class*="glitch"], [class*="cluster"], [class*="cluster"] > *, [class*="parallax"], [class*="tilt"], [data-motion-role]'));
+    const landmarks = [];
+    const seen = new Set();
+    for (const el of nodes) {
+      if (landmarks.length >= 24) break;
+      const cls = typeof el.className === 'string' ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join('.') : '';
+      const key = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (cls ? '.' + cls : '');
+      const uniq = key + '@' + Math.round((el.offsetTop || 0) / 10);
+      if (seen.has(uniq)) continue;
+      seen.add(uniq);
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      landmarks.push({
+        key,
+        tag: el.tagName.toLowerCase(),
+        opacity: +(parseFloat(cs.opacity) || 1).toFixed(2),
+        visibility: cs.visibility,
+        color: cs.color,
+        bg: cs.backgroundColor,
+        transform: cs.transform || 'none',
+        rectTop: Math.round(r.top),
+        rectW: Math.round(r.width),
+        rectH: Math.round(r.height),
+        textLen: (el.textContent || '').trim().length,
+      });
+    }
+    const hdr = document.querySelector('header, nav');
+    const hdrCs = hdr ? getComputedStyle(hdr) : null;
+    const hdrRect = hdr ? hdr.getBoundingClientRect() : null;
+    return {
+      sy,
+      bodyPolarity: document.body.getAttribute('data-polarity') || '',
+      hasScrolledClass: document.body.classList.contains('has-scrolled'),
+      headerTopPx: hdrRect ? Math.round(hdrRect.top) : null,
+      headerColor: hdrCs ? hdrCs.color : null,
+      landmarks,
+    };
+  })()`;
+}
+
+function sampleSectionPhaseJs(secSelectorHint, topDocPx, heightPx) {
+  return `(() => {
+    const candidates = Array.from(document.querySelectorAll('section, main > div, footer')).filter((el) => {
+      const r = el.getBoundingClientRect();
+      const top = Math.round(r.top + (window.scrollY || window.pageYOffset || 0));
+      return Math.abs(top - ${Number(topDocPx)}) <= 60 && Math.abs(r.height - ${Number(heightPx)}) <= 80;
+    });
+    const sec = candidates[0] || document.querySelector(${JSON.stringify(String(secSelectorHint || 'section'))});
+    if (!sec) return null;
+    let maxScale = 1;
+    let transformedNodeCount = 0;
+    let fadedNodeCount = 0;
+    let hasStickyChild = false;
+    let stickyHeightPx = 0;
+    const charSpans = sec.querySelectorAll('.g-char, [class*="char"], [class*="split"] span');
+    for (const el of [sec, ...Array.from(sec.querySelectorAll('div, figure, p, h2, img, video, span')).slice(0, 120)]) {
+      const cs = getComputedStyle(el);
+      const tr = cs.transform || 'none';
+      if (cs.position === 'sticky' && el.offsetHeight >= window.innerHeight * 0.6) {
+        hasStickyChild = true;
+        stickyHeightPx = Math.max(stickyHeightPx, Math.round(el.offsetHeight));
+      }
+      if (tr !== 'none') {
+        transformedNodeCount++;
+        const m = tr.match(/matrix\\(([^)]+)\\)/);
+        if (m) {
+          const parts = m[1].split(',').map(Number);
+          const sx = Math.hypot(parts[0] || 1, parts[1] || 0);
+          if (Number.isFinite(sx) && sx > maxScale) maxScale = +sx.toFixed(3);
+        }
+      }
+      if (parseFloat(cs.opacity) < 0.25) fadedNodeCount++;
+    }
+    const textSample = Array.from(sec.querySelectorAll('p, h2, [class*="finaltext"], [class*="copy"]'))
+      .map((n) => (n.textContent || '').trim())
+      .filter(Boolean)
+      .join(' | ')
+      .slice(0, 140);
+    return {
+      visibleTextLen: textSample.length,
+      visibleTextSample: textSample,
+      charSpanCount: charSpans.length,
+      fadedNodeCount,
+      transformedNodeCount,
+      maxScale: +maxScale.toFixed(3),
+      hasStickyChild,
+      stickyHeightPx,
+    };
+  })()`;
+}
+
+function summarizeBidirectionalDelta({ stateDown0, stateDown35, stateUp35, stateUp0, velRest, velBurstDown, velAfterDown, velBurstUp }) {
+  const toMap = (st) => new Map((st?.landmarks || []).map((l, idx) => [`${l.key}#${idx}`, l]));
+  const d0 = toMap(stateDown0);
+  const d35 = toMap(stateDown35);
+  const u35 = toMap(stateUp35);
+  const u0 = toMap(stateUp0);
+
+  let reversibleLayerCount = 0;
+  let asymmetricDirectionCount = 0;
+
+  for (const [k, l0] of d0.entries()) {
+    const ld35 = d35.get(k);
+    const lu35 = u35.get(k);
+    const lu0 = u0.get(k);
+    if (!ld35 || !lu0) continue;
+    const mutatedDown = ld35.transform !== l0.transform || Math.abs(ld35.opacity - l0.opacity) > 0.08 || Math.abs(ld35.rectW - l0.rectW) > 6;
+    const restoredUp = lu0.transform === l0.transform && Math.abs(lu0.opacity - l0.opacity) <= 0.08;
+    if (mutatedDown && restoredUp) reversibleLayerCount++;
+    if (lu35 && mutatedDown && (lu35.transform !== ld35.transform || Math.abs(lu35.opacity - ld35.opacity) > 0.12)) {
+      asymmetricDirectionCount++;
+    }
+  }
+
+  let velocityMutatedCount = 0;
+  if (velRest?.landmarks && velBurstDown?.landmarks) {
+    const mRest = toMap(velRest);
+    const mBurstD = toMap(velBurstDown);
+    const mAfterD = toMap(velAfterDown);
+    const mBurstU = toMap(velBurstUp);
+    for (const [k, lr] of mRest.entries()) {
+      const lbd = mBurstD.get(k);
+      const lad = mAfterD.get(k);
+      const lbu = mBurstU.get(k);
+      if (!lbd || !lad) continue;
+      const settledAfterPause = lbd.transform !== lad.transform;
+      const directionalDiff = lbu && lbd.transform !== lbu.transform && (lbd.transform !== lr.transform || lbu.transform !== lr.transform);
+      if (settledAfterPause || directionalDiff) velocityMutatedCount++;
+    }
+  }
+
+  const headerFixedOnScroll = Boolean(
+    stateDown35 && stateDown35.headerTopPx !== null && Math.abs(stateDown35.headerTopPx) <= 24 && (stateDown35.sy || 0) >= 200
+  );
+  const polarityChanged = Boolean(
+    stateDown0 && stateDown35 && (stateDown0.bodyPolarity !== stateDown35.bodyPolarity || stateDown0.headerColor !== stateDown35.headerColor)
+  );
+  const polarityRestored = Boolean(
+    stateDown0 && stateUp0 && stateDown0.bodyPolarity === stateUp0.bodyPolarity && stateDown0.headerColor === stateUp0.headerColor
+  );
+
+  return {
+    reversibilityChecked: true,
+    downSampleSy: stateDown35?.sy ?? 0,
+    upReturnSy: stateUp35?.sy ?? 0,
+    reversibleLayerCount,
+    asymmetricDirectionCount,
+    headerFixedOnScroll,
+    headerPolarityFlipDetected: polarityChanged && polarityRestored,
+    topStateRestoredOnUpReturn: Boolean(
+      stateDown0 && stateUp0 && stateDown0.bodyPolarity === stateUp0.bodyPolarity && stateDown0.hasScrolledClass === stateUp0.hasScrolledClass
+    ),
+    velocityInertiaDetected: velocityMutatedCount > 0,
+    velocityMutatedCount,
+  };
+}
+
 /**
  * Run unified live reference decompilation:
- *  - Track A: DesignFlow CDP Visual Scene Graph (layout, paintOrder occlusion, stencils, differential scroll velocity)
+ *  - Track A: DesignFlow CDP Visual Scene Graph (layout, paintOrder occlusion, stencils, differential & bidirectional scroll kinematics)
  *  - Track B: morluto/rea (`rea-agents`) passive DOM/script inventory, DOMDebugger listener locations, V8 scroll execution coverage
  */
 export async function runDecompileLive({
@@ -961,6 +1121,35 @@ export async function runDecompileLive({
       { targetUrl: resolvedInputUrl, cdpEndpointArg, width, height, findBrowser },
       async ({ httpEndpoint, targetId, pageUrl, allowedOrigin, attachedOnly, send, evalJs, capturePng, captureFullPagePng }) => {
         const originFlags = allowedOrigin ? ['--allowed-origins', allowedOrigin] : [];
+
+        // Wait out optional fullscreen splash preloaders / scroll-locked loaders (max 11s)
+        const waitStart = Date.now();
+        let detectedLoader = false;
+        let loaderCleared = true;
+        while (Date.now() - waitStart < 11000) {
+          const preloaderActive = await evalJs(`(() => {
+            if (document.documentElement.classList.contains('lenis-stopped')) return true;
+            const loaders = document.querySelectorAll('.loader, [class*="preloader"], #preloader');
+            for (const el of loaders) {
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width >= window.innerWidth * 0.85 && r.height >= window.innerHeight * 0.85) return true;
+            }
+            return false;
+          })()`).catch(() => false);
+          if (preloaderActive) detectedLoader = true;
+          if (!preloaderActive) break;
+          await sleep(400);
+        }
+        if (detectedLoader && Date.now() - waitStart >= 11000) {
+          loaderCleared = false;
+        }
+        const preloaderAudit = {
+          detectedLoader,
+          cleared: loaderCleared,
+          waitedMs: Math.round(Date.now() - waitStart),
+        };
 
         // Track A.1 — At-Rest window (t = 0 vs t = 1350ms)
         const atRestT0Png = path.join(shotsDir, 'at_rest_t0.png');
@@ -1185,7 +1374,9 @@ export async function runDecompileLive({
         };
 
         const midScrollPng = path.join(shotsDir, 'mid_scroll.png');
+        const stateDown0 = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
         const actualSyA = await scrollToSafely(probeSy);
+        const stateDown35 = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
         const snapScrollA = await send('DOMSnapshot.captureSnapshot', {
           computedStyles: SNAPSHOT_STYLE_PROPS,
           includeDOMRects: true,
@@ -1202,10 +1393,117 @@ export async function runDecompileLive({
 
         await scrollToSafely(Math.round(maxScroll * 0.75));
         await sleep(180);
+
+        // Velocity-inertia burst probe (DOWN burst -> pause decay -> UP burst) at ~50% scroll
+        let velRest = null;
+        let velBurstDown = null;
+        let velAfterDown = null;
+        let velBurstUp = null;
+        if (maxScroll >= 160) {
+          const velSy = Math.round(maxScroll * 0.5);
+          await scrollToSafely(velSy);
+          velRest = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
+          await evalJs(`(() => {
+            window.dispatchEvent(new WheelEvent('wheel', { deltaY: 480, bubbles: true, cancelable: true }));
+            window.scrollBy({ top: 120, left: 0, behavior: 'instant' });
+            return true;
+          })()`).catch(() => false);
+          await sleep(35);
+          velBurstDown = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
+          await sleep(320);
+          velAfterDown = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
+          await evalJs(`(() => {
+            window.dispatchEvent(new WheelEvent('wheel', { deltaY: -480, bubbles: true, cancelable: true }));
+            window.scrollBy({ top: -120, left: 0, behavior: 'instant' });
+            return true;
+          })()`).catch(() => false);
+          await sleep(35);
+          velBurstUp = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
+        }
+
+        // Explicit UPWARD reverse sweep (probeSy -> 0) for reversibility audit
+        await scrollToSafely(probeSy);
+        const stateUp35 = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
         if (!attachedOnly) {
           await evalJs(`(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); if (typeof window.__ceilingUpdateScrollMotion === 'function') window.__ceilingUpdateScrollMotion(0); return true; })()`);
         } else {
           await evalJs(`(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); return true; })()`);
+        }
+        await sleep(380);
+        const stateUp0 = await evalJs(sampleLandmarkStatesJs()).catch(() => null);
+
+        const bidirectionalScroll = summarizeBidirectionalDelta({
+          stateDown0,
+          stateDown35,
+          stateUp35,
+          stateUp0,
+          velRest,
+          velBurstDown,
+          velAfterDown,
+          velBurstUp,
+        });
+
+        // Multi-Phase Tall / Pinned Section Internal Scrub Probes (max 3 bands >= 1.2vh)
+        const sectionPhaseProbes = [];
+        const tallCandidates = (fullPageDesignGrammar?.surfaceProgression || [])
+          .filter((b) => b.heightPx >= Math.round(effectiveVh * 1.2) && b.heightPx < Math.max(effectiveVh * 1.3, docHeight * 0.85))
+          .slice(0, 3);
+        for (const band of tallCandidates) {
+          const secTop = Math.max(0, Math.min(maxScroll, Math.round(band.topDocPx)));
+          const secTravel = Math.max(120, band.heightPx - effectiveVh);
+          const stopEntry = secTop;
+          const stopMid = Math.max(0, Math.min(maxScroll, secTop + Math.round(secTravel * 0.48)));
+          const stopLate = Math.max(0, Math.min(maxScroll, secTop + Math.round(secTravel * 0.88)));
+
+          await scrollToSafely(stopEntry);
+          const entryPhase = await evalJs(sampleSectionPhaseJs(band.selectorHint, band.topDocPx, band.heightPx)).catch(() => null);
+          await scrollToSafely(stopMid);
+          const midPhase = await evalJs(sampleSectionPhaseJs(band.selectorHint, band.topDocPx, band.heightPx)).catch(() => null);
+          await scrollToSafely(stopLate);
+          const latePhase = await evalJs(sampleSectionPhaseJs(band.selectorHint, band.topDocPx, band.heightPx)).catch(() => null);
+
+          if (!entryPhase || !midPhase || !latePhase) continue;
+          const textChanged =
+            entryPhase.visibleTextSample !== midPhase.visibleTextSample ||
+            midPhase.visibleTextSample !== latePhase.visibleTextSample ||
+            Math.abs(entryPhase.visibleTextLen - latePhase.visibleTextLen) >= 6;
+          const fadeChanged = Math.abs(latePhase.fadedNodeCount - entryPhase.fadedNodeCount) >= 2;
+          const scaleChanged = Math.abs(latePhase.maxScale - entryPhase.maxScale) >= 0.08;
+          const trChanged = Math.abs(latePhase.transformedNodeCount - entryPhase.transformedNodeCount) >= 1;
+          const hasInternalPhaseShift = Boolean(
+            textChanged || fadeChanged || scaleChanged || trChanged || entryPhase.hasStickyChild || midPhase.hasStickyChild
+          );
+
+          let phaseShots = null;
+          if (hasInternalPhaseShift) {
+            const pEntryPng = path.join(shotsDir, `phase_s${band.index}_entry.png`);
+            const pMidPng = path.join(shotsDir, `phase_s${band.index}_mid.png`);
+            const pLatePng = path.join(shotsDir, `phase_s${band.index}_late.png`);
+            await scrollToSafely(stopEntry);
+            await capturePng(pEntryPng);
+            await scrollToSafely(stopMid);
+            await capturePng(pMidPng);
+            await scrollToSafely(stopLate);
+            await capturePng(pLatePng);
+            phaseShots = { entryPng: pEntryPng, midPng: pMidPng, latePng: pLatePng };
+          }
+          sectionPhaseProbes.push({
+            index: band.index,
+            selectorHint: band.selectorHint,
+            topDocPx: band.topDocPx,
+            heightPx: band.heightPx,
+            hasStickyChild: Boolean(entryPhase.hasStickyChild || midPhase.hasStickyChild),
+            hasInternalPhaseShift,
+            entry: entryPhase,
+            mid: midPhase,
+            late: latePhase,
+            ...(phaseShots ? { phaseShots } : {}),
+          });
+        }
+        const pinnedSectionCount = sectionPhaseProbes.filter((p) => p.hasStickyChild || p.hasInternalPhaseShift).length;
+
+        if (sectionPhaseProbes.length > 0) {
+          await evalJs(`(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); if (typeof window.__ceilingUpdateScrollMotion === 'function') window.__ceilingUpdateScrollMotion(0); return true; })()`).catch(() => false);
         }
 
         const kinematics = computeScrollLayerKinematics(snapScrollA, actualSyA, snapScrollB, actualSyB, { vw: effectiveVw, vh: effectiveVh });
@@ -1229,12 +1527,16 @@ export async function runDecompileLive({
         const topStage = sceneGraph.sectionTopology[0] || {};
         const hasHeroMedia = (topStage.mediaProfile?.canvasCount || 0) > 0 || (topStage.mediaProfile?.videoCount || 0) > 0;
 
+        const hasMultiPhasePinnedSection = sectionPhaseProbes.some((p) => p.hasInternalPhaseShift);
         const inferredCapabilities = {
           hasHeroCanvasOrVideo: Boolean(hasHeroMedia && (atRestPixelDeltaPct > 0.4 || atRestMutations.dissolvedBlockCount > 0)),
           hasTimedIntroDissolve: atRestMutations.dissolvedBlockCount > 0,
           hasPointerDragCarousel: hasPointerCarouselListener,
           hasModalOrDrawer: listenerTypes.has('click') && (candidateSelectors.includes('dialog') || candidateSelectors.some((s) => /menu|modal|dlg/i.test(s))),
-          hasScrollLinkedRuntime: hasScrollListener || executedFunctionsDuringScroll.length > 0 || kinematics.parallaxPairCount > 0,
+          hasScrollLinkedRuntime: hasScrollListener || executedFunctionsDuringScroll.length > 0 || kinematics.parallaxPairCount > 0 || bidirectionalScroll.reversibleLayerCount > 0,
+          hasBidirectionalReversibleScroll: bidirectionalScroll.reversibleLayerCount > 0,
+          hasMultiPhasePinnedSection,
+          hasVelocityReactiveInertia: bidirectionalScroll.velocityInertiaDetected,
           hasCleanUnnotchedPhotos: sceneGraph.occlusionAndStencils.cleanUnnotchedPhotoCount > 0 && sceneGraph.occlusionAndStencils.notchedPhotoCount === 0,
         };
 
@@ -1248,11 +1550,15 @@ export async function runDecompileLive({
             ? 'bg-canvas stencils allowed on hero cinema / 2D color monograms; foreground photographs stay un-notched rectangles'
             : 'clean un-notched media surfaces',
           l1BoxedCtasAllowed: sceneGraph.chromeRestraint.boxedCtaCount > 2,
+          allowMultiPinRecommended: pinnedSectionCount >= 2 || hasMultiPhasePinnedSection,
           requiredInteractions: [
             inferredCapabilities.hasHeroCanvasOrVideo ? 'autonomous hero canvas/video motion at rest' : null,
             inferredCapabilities.hasTimedIntroDissolve ? 'timed Bauhaus overlay block dissolve' : null,
             inferredCapabilities.hasPointerDragCarousel ? 'pointer-drag horizontal carousel' : null,
             inferredCapabilities.hasScrollLinkedRuntime ? 'differential scroll parallax / scroll-driven runtime' : null,
+            inferredCapabilities.hasBidirectionalReversibleScroll ? 'bidirectional DOWN/UP reversible scroll choreography' : null,
+            inferredCapabilities.hasMultiPhasePinnedSection ? 'multi-phase sticky/tall section internal scrub transition' : null,
+            inferredCapabilities.hasVelocityReactiveInertia ? 'scroll-velocity reactive tilt/inertia damping' : null,
             inferredCapabilities.hasModalOrDrawer ? 'accessible dialog/drawer modal trigger' : null,
           ].filter(Boolean),
         };
@@ -1263,6 +1569,7 @@ export async function runDecompileLive({
           cdpEndpoint: httpEndpoint,
           targetId,
           viewport: { width: effectiveVw, height: effectiveVh },
+          preloaderAudit,
           temporalAtRest: {
             atRestPixelDeltaPct,
             dissolvedBlockCount: atRestMutations.dissolvedBlockCount,
@@ -1270,6 +1577,9 @@ export async function runDecompileLive({
           },
           spatialSceneGraph: sceneGraph,
           scrollKinematics: kinematics,
+          bidirectionalScroll,
+          pinnedSectionCount,
+          sectionPhaseProbes,
           reaRuntimeMechanics: {
             reaAvailable: Boolean(targetsRes.ok || pageRes.ok || execRes.ok),
             reaVersion: '6.7.0',
@@ -1292,6 +1602,7 @@ export async function runDecompileLive({
             atRestT1Png,
             midScrollPng,
             fullPageUncutPng,
+            phaseShotDirs: sectionPhaseProbes.filter((p) => p.phaseShots).map((p) => p.phaseShots),
           },
         };
 
@@ -1302,7 +1613,7 @@ export async function runDecompileLive({
         renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHtml, fileToDataUri, escapeHtml });
 
         console.log(
-          `[DECOMPILE-LIVE] stages=${sceneGraph.stageCount} | photos=${sceneGraph.occlusionAndStencils.cleanUnnotchedPhotoCount}(clean)/${sceneGraph.occlusionAndStencils.notchedPhotoCount}(notched) | parallaxPairs=${kinematics.parallaxPairCount} | listeners=${interactiveListeners.length} | reaExecFns=${executedFunctionsDuringScroll.length} -> ${sheetPath}`
+          `[DECOMPILE-LIVE] stages=${sceneGraph.stageCount} | photos=${sceneGraph.occlusionAndStencils.cleanUnnotchedPhotoCount}(clean)/${sceneGraph.occlusionAndStencils.notchedPhotoCount}(notched) | parallaxPairs=${kinematics.parallaxPairCount} | listeners=${interactiveListeners.length} | reaExecFns=${executedFunctionsDuringScroll.length} | bidirRev=${bidirectionalScroll.reversibleLayerCount} | phaseSections=${pinnedSectionCount} | velInertia=${bidirectionalScroll.velocityInertiaDetected} -> ${sheetPath}`
         );
         return { ...report, jsonPath, sheetPath };
       }
@@ -1383,6 +1694,18 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
       </div>`
     : '';
 
+  const activePhase = (report.sectionPhaseProbes || []).find((p) => p.hasInternalPhaseShift && p.phaseShots);
+  const phaseStripHtml = activePhase
+    ? `<div class="panel" style="margin-bottom:12px;">
+        <h3>Internal Section Phase Scrubbing (${escapeHtml(activePhase.selectorHint)} · h=${activePhase.heightPx}px · sticky=${activePhase.hasStickyChild})</h3>
+        <div class="shots" style="grid-template-columns:repeat(3,1fr);margin-bottom:0;">
+          <div class="shot"><img src="${fileToDataUri(activePhase.phaseShots.entryPng)}" /><div class="shot-cap">PHASE 1 ENTRY (chars=${activePhase.entry.charSpanCount}, faded=${activePhase.entry.fadedNodeCount})</div></div>
+          <div class="shot"><img src="${fileToDataUri(activePhase.phaseShots.midPng)}" /><div class="shot-cap">PHASE 2 MID-SCRUB (faded=${activePhase.mid.fadedNodeCount}, maxScale=${activePhase.mid.maxScale})</div></div>
+          <div class="shot"><img src="${fileToDataUri(activePhase.phaseShots.latePng)}" /><div class="shot-cap">PHASE 3 LATE-SCRUB (faded=${activePhase.late.fadedNodeCount}, tr=${activePhase.late.transformedNodeCount})</div></div>
+        </div>
+      </div>`
+    : '';
+
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><style>
     * { box-sizing:border-box; }
     body { margin:0; padding:22px 26px; background:#0D1017; color:#F3F4F6; font-family:-apple-system,"Segoe UI",sans-serif; }
@@ -1414,17 +1737,17 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
   </style></head><body>
     <div class="hdr">
       <div>
-        <div style="font-size:11px;color:#9CA3AF;letter-spacing:0.06em;">DESIGNFLOW v0.14.0 · REA × CDP FULL-PAGE VISUAL SCENE GRAPH LIVE DECOMPILER</div>
+        <div style="font-size:11px;color:#9CA3AF;letter-spacing:0.06em;">DESIGNFLOW v0.15.0 · REA × CDP BIDIRECTIONAL + MULTI-PHASE LIVE DECOMPILER</div>
         <div style="font-size:15px;font-weight:600;margin-top:2px;">${escapeHtml(report.targetUrl)}</div>
       </div>
       <div class="kpis">
         <span>REA=${rea.reaAvailable ? 'OK' : 'OFF'}</span>
         <span>Stages=${ssg.stageCount}</span>
         <span>CleanPhotos=${ssg.occlusionAndStencils.cleanUnnotchedPhotoCount}/${ssg.occlusionAndStencils.notchedPhotoCount}</span>
-        <span>Stencils=${ssg.occlusionAndStencils.heroMediaStencilCount + ssg.occlusionAndStencils.monogramStencilGapCount}</span>
         <span>ParallaxPairs=${kin.parallaxPairCount}</span>
-        <span>Listeners=${rea.listenerCount}</span>
-        <span>BoxedCTAs=${ssg.chromeRestraint.boxedCtaCount}</span>
+        <span>BidirRev=${report.bidirectionalScroll?.reversibleLayerCount ?? 0}</span>
+        <span>PhasePins=${report.pinnedSectionCount ?? 0}</span>
+        <span>VelInertia=${report.bidirectionalScroll?.velocityInertiaDetected ? 'YES' : 'NO'}</span>
       </div>
     </div>
     <div class="shots">
@@ -1433,6 +1756,7 @@ function renderLiveDecompileSheet({ report, sheetPath, runChromeScreenshotFromHt
       <div class="shot"><img src="${fileToDataUri(report.paths.midScrollPng)}" /><div class="shot-cap">MID-SCROLL KINEMATICS (lag=${kin.laggingParallaxBgCount}, accel=${kin.acceleratedForegroundCount})</div></div>
       ${report.paths.fullPageUncutPng ? `<div class="shot"><img src="${fileToDataUri(report.paths.fullPageUncutPng)}" style="object-fit:contain;background:#11151C;" /><div class="shot-cap">FULL-PAGE UNCUT (${ssg.docHeight}px)</div></div>` : ''}
     </div>
+    ${phaseStripHtml}
     ${grammarSummary}
     <div class="cols">
       <div class="panel"><h3>Spatial Scene Graph & Alignment Topology</h3>${stageRows}</div>

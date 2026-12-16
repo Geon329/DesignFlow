@@ -2533,3 +2533,229 @@ test('35. v0.14.0 --floor-gate does not penalize unboxed book shelves or tracked
   assert.equal(codes.includes('mono-corner-stamp-slop'), false, 'uppercase nav links must not trigger mono-corner-stamp-slop');
 });
 
+test('36. v0.15.0 --decompile-live waits out fullscreen splash preloaders and records preloaderAudit', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v015-preloader-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  writePng(path.join(siteDir, 'hero.png'), 640, 360, () => [30, 80, 140, 255]);
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en" class="lenis-stopped"><head><meta charset="utf-8" /><style>
+      body { margin:0; background:#ffffff; color:#111111; font-family:sans-serif; }
+      .loader { position:fixed; inset:0; z-index:99; background:#000000; color:#ffffff; display:flex; align-items:center; justify-content:center; }
+      section { min-height:900px; padding:48px; }
+    </style></head><body>
+      <div class="loader">LOADING STUDIO...</div>
+      <main><section><h1>True Hero Content</h1><img src="hero.png" width="640" height="360" alt="Hero" /></section></main>
+      <script>
+        setTimeout(() => {
+          document.documentElement.classList.remove('lenis-stopped');
+          document.querySelector('.loader').style.display = 'none';
+        }, 700);
+      </script>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'out');
+  await exec(process.execPath, [cli, '--decompile-live', '--url', siteDir, '--out', outDir], { timeout: 60000 });
+  const bp = JSON.parse(fs.readFileSync(path.join(outDir, 'live-reference-blueprint.json'), 'utf8'));
+  assert.ok(bp.preloaderAudit, 'preloaderAudit must be present');
+  assert.equal(bp.preloaderAudit.detectedLoader, true);
+  assert.equal(bp.preloaderAudit.cleared, true);
+  assert.ok(bp.preloaderAudit.waitedMs >= 400, `expected waitedMs >= 400, got ${bp.preloaderAudit.waitedMs}`);
+});
+
+test('37. v0.15.0 --decompile-live detects bidirectional reversibility, velocity inertia, and multi-phase sticky sections', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v015-bidir-phase-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  writePng(path.join(siteDir, 'stage.png'), 900, 600, () => [24, 30, 42, 255]);
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      body { margin:0; background:#ffffff; color:#111111; font-family:sans-serif; }
+      nav { position:fixed; top:0; left:0; right:0; padding:16px; color:#111111; z-index:20; }
+      body[data-polarity="dark"] nav { color:#ffffff; }
+      .hero { height:900px; padding:48px; }
+      .hero-media { width:600px; height:360px; display:block; }
+      .cluster-band { height:900px; background:#000000; color:#ffffff; padding:48px; }
+      .inertia-box { width:160px; height:160px; background:#3b82f6; }
+      .glitch-band { position:relative; height:1800px; background:#000000; color:#ffffff; }
+      .glitch-sticky { position:sticky; top:0; height:900px; padding:64px; }
+      .g-char { display:inline-block; }
+      .finaltext { margin-top:40px; font-size:24px; color:#ffffff; }
+    </style></head><body data-polarity="light">
+      <nav>STUDIO NAV</nav>
+      <main>
+        <section class="hero"><h1>Hero</h1><img class="hero-media" src="stage.png" width="600" height="360" alt="Stage" /></section>
+        <section class="cluster-band"><div class="cluster-item inertia-box">3D Cluster</div></section>
+        <section class="glitch-band">
+          <div class="glitch-sticky">
+            <div><span class="g-char">w</span><span class="g-char">e</span><span class="g-char">a</span><span class="g-char">r</span><span class="g-char">e</span></div>
+            <p class="finaltext"></p>
+          </div>
+        </section>
+      </main>
+      <script>
+        const heroImg = document.querySelector('.hero-media');
+        const box = document.querySelector('.inertia-box');
+        const chars = Array.from(document.querySelectorAll('.g-char'));
+        const finalText = document.querySelector('.finaltext');
+        const glitchBand = document.querySelector('.glitch-band');
+        let velTimer = null;
+        function syncScroll() {
+          const sy = window.scrollY || 0;
+          document.body.setAttribute('data-polarity', sy >= 850 ? 'dark' : 'light');
+          document.body.classList.toggle('has-scrolled', sy >= 200);
+          heroImg.style.transform = 'translate3d(0,' + Math.min(80, Math.round(sy * 0.1)) + 'px,0)';
+          const gr = glitchBand.getBoundingClientRect();
+          const prog = Math.max(0, Math.min(1, -gr.top / Math.max(1, gr.height - window.innerHeight)));
+          chars.forEach((c) => {
+            c.style.opacity = prog > 0.3 ? '0.05' : '1';
+            c.style.transform = prog > 0.3 ? 'translate3d(0,40px,0)' : 'none';
+          });
+          finalText.textContent = prog > 0.3 ? 'We create brand experiences beyond the ordinary.' : '';
+        }
+        window.addEventListener('scroll', syncScroll, { passive: true });
+        window.addEventListener('wheel', (e) => {
+          box.style.transform = 'rotate(' + (e.deltaY > 0 ? 8 : -8) + 'deg) scale(1.04)';
+          clearTimeout(velTimer);
+          velTimer = setTimeout(() => { box.style.transform = 'rotate(0deg) scale(1)'; }, 140);
+        }, { passive: true });
+        syncScroll();
+      </script>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const outDir = path.join(root, 'live-out');
+  await exec(process.execPath, [cli, '--decompile-live', '--url', siteDir, '--out', outDir], { timeout: 60000 });
+  const bp = JSON.parse(fs.readFileSync(path.join(outDir, 'live-reference-blueprint.json'), 'utf8'));
+  assert.equal(bp.bidirectionalScroll.reversibilityChecked, true);
+  assert.ok(bp.bidirectionalScroll.reversibleLayerCount >= 1, `expected >=1 reversible layer, got ${bp.bidirectionalScroll.reversibleLayerCount}`);
+  assert.equal(bp.bidirectionalScroll.topStateRestoredOnUpReturn, true);
+  assert.equal(bp.bidirectionalScroll.velocityInertiaDetected, true);
+  assert.ok(bp.pinnedSectionCount >= 1, 'expected pinned multi-phase section count >= 1');
+  const shifted = bp.sectionPhaseProbes.find((p) => p.hasInternalPhaseShift && p.phaseShots);
+  assert.ok(shifted, 'expected multi-phase probe with phaseShots');
+  assert.ok(fs.existsSync(shifted.phaseShots.entryPng));
+  assert.ok(fs.existsSync(shifted.phaseShots.midPng));
+  assert.ok(fs.existsSync(shifted.phaseShots.latePng));
+  assert.equal(bp.inferredCapabilities.hasBidirectionalReversibleScroll, true);
+  assert.equal(bp.inferredCapabilities.hasMultiPhasePinnedSection, true);
+  assert.equal(bp.inferredCapabilities.hasVelocityReactiveInertia, true);
+});
+
+test('38. v0.15.0 --audit-scroll catches one-way UP-scroll stuck headings / latched state while passing symmetric pages', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v015-bidir-audit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const badDir = path.join(root, 'bad');
+  const goodDir = path.join(root, 'good');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.mkdirSync(goodDir, { recursive: true });
+  writePng(path.join(badDir, 'pic.png'), 640, 360, () => [90, 90, 90, 255]);
+  writePng(path.join(goodDir, 'pic.png'), 640, 360, () => [90, 90, 90, 255]);
+
+  const makeHtml = (badMode) => `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+    @media (prefers-reduced-motion: reduce) { * { transition:none!important; } }
+    body { margin:0; background:#fff; color:#111; font-family:sans-serif; }
+    section { padding:64px 18px; min-height:720px; }
+    img { width:640px; height:360px; display:block; }
+  </style></head><body data-polarity="light">
+    <main>
+      <section id="s1"><h1>Top Hero</h1><img src="pic.png" width="640" height="360" alt="p1" /></section>
+      <section id="s2"><h2>Middle Section Heading</h2><p>Supporting copy aligned on plumb 18px.</p><img src="pic.png" width="640" height="360" alt="p2" /></section>
+      <section id="s3"><h2>Bottom Colophon</h2><p>Closing studio note.</p></section>
+    </main>
+    <script>
+      const imgs = Array.from(document.querySelectorAll('img'));
+      const h2 = document.querySelector('#s2 h2');
+      let prevSy = 0;
+      window.__ceilingUpdateScrollMotion = (sy) => {
+        imgs.forEach((img, idx) => { img.style.transform = 'translate3d(0,' + Math.round(sy * 0.05 * (idx + 1)) + 'px,0)'; });
+        ${
+          badMode
+            ? `if (sy > 200) { document.body.classList.add('has-scrolled'); document.body.setAttribute('data-polarity', 'dark'); }
+               if (sy < prevSy) { h2.style.opacity = '0'; }`
+            : `document.body.classList.toggle('has-scrolled', sy >= 200);
+               document.body.setAttribute('data-polarity', sy >= 500 ? 'dark' : 'light');
+               h2.style.opacity = '1';`
+        }
+        prevSy = sy;
+      };
+    </script>
+  </body></html>\n`;
+
+  fs.writeFileSync(path.join(badDir, 'index.html'), makeHtml(true), 'utf8');
+  fs.writeFileSync(path.join(goodDir, 'index.html'), makeHtml(false), 'utf8');
+
+  const badOut = path.join(root, 'bad-out');
+  await assert.rejects(
+    exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(badDir, 'index.html'), '--strict', '--out', badOut], { timeout: 60000 })
+  );
+  const badRep = JSON.parse(fs.readFileSync(path.join(badOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(badRep.bidirectionalAudit.bidirectionalPass, false);
+  assert.ok(badRep.bidirectionalAudit.upStuckInvisibleCount >= 1);
+  assert.equal(badRep.bidirectionalAudit.topReturnRestored, false);
+
+  const goodOut = path.join(root, 'good-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(goodDir, 'index.html'), '--strict', '--out', goodOut], { timeout: 60000 });
+  const goodRep = JSON.parse(fs.readFileSync(path.join(goodOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(goodRep.scrollPass, true);
+  assert.equal(goodRep.bidirectionalAudit.bidirectionalPass, true);
+  assert.equal(goodRep.bidirectionalAudit.topReturnRestored, true);
+  assert.ok(goodRep.bidirectionalAudit.reversibleMediaCount >= 1);
+});
+
+test('39. v0.15.0 --audit-scroll enforces single-pin by default and passes multi-pin references when --allow-multi-pin is declared', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'v015-multipin-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const siteDir = path.join(root, 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  writePng(path.join(siteDir, 'frame.png'), 640, 360, () => [40, 40, 60, 255]);
+
+  fs.writeFileSync(
+    path.join(siteDir, 'index.html'),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+      @media (prefers-reduced-motion: reduce) { * { transition:none!important; } }
+      body { margin:0; background:#000; color:#fff; font-family:sans-serif; }
+      .hero { padding:64px 18px; min-height:760px; }
+      .pin-sec { height:1300px; position:relative; }
+      .pin-stage { position:sticky; top:0; height:810px; padding:48px 18px; }
+      img { width:640px; height:360px; display:block; }
+    </style></head><body>
+      <main>
+        <section id="s1" class="hero"><h1>Opening</h1><img src="frame.png" width="640" height="360" alt="f1" /></section>
+        <section id="s2" class="pin-sec"><div class="pin-stage"><h2>Pin One</h2><img src="frame.png" width="640" height="360" alt="f2" /></div></section>
+        <section id="s3" class="pin-sec"><div class="pin-stage"><h2>Pin Two</h2><img src="frame.png" width="640" height="360" alt="f3" /></div></section>
+      </main>
+      <script>
+        const imgs = Array.from(document.querySelectorAll('img'));
+        window.__ceilingUpdateScrollMotion = (sy) => {
+          imgs.forEach((img, idx) => { img.style.transform = 'translate3d(0,' + Math.round((sy % 300) * 0.08 * (idx + 1)) + 'px,0)'; });
+        };
+      </script>
+    </body></html>\n`,
+    'utf8'
+  );
+
+  const disallowOut = path.join(root, 'disallow-out');
+  await assert.rejects(
+    exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(siteDir, 'index.html'), '--strict', '--out', disallowOut], { timeout: 60000 })
+  );
+  const disallowRep = JSON.parse(fs.readFileSync(path.join(disallowOut, 'scroll-audit.json'), 'utf8'));
+  assert.ok(disallowRep.antiPptAudit.violations.some((v) => v.code === 'PPT_MULTI_SECTION_PIN_TRAP'));
+
+  const allowOut = path.join(root, 'allow-out');
+  await exec(process.execPath, [cli, '--audit-scroll', '--html', path.join(siteDir, 'index.html'), '--allow-multi-pin', '--strict', '--out', allowOut], { timeout: 60000 });
+  const allowRep = JSON.parse(fs.readFileSync(path.join(allowOut, 'scroll-audit.json'), 'utf8'));
+  assert.equal(allowRep.scrollPass, true);
+  assert.ok(allowRep.antiPptAudit.pinnedBeatCount >= 2);
+});
+
+

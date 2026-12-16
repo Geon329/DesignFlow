@@ -3255,10 +3255,22 @@ async function cmdAuditScroll() {
       const mediaTopMaxs = media.map(() => -Infinity);
       const stuckSet = new Set();
       const ratios = [0, 0.17, 0.33, 0.5, 0.67, 0.83, 1];
+      let down0Snapshot = null;
+      let downMidTransforms = [];
 
       for (const p of ratios) {
         const sy = Math.round(p * maxScroll);
         applyScrollPos(sy);
+        if (p === 0) {
+          down0Snapshot = {
+            bodyPolarity: document.body.getAttribute('data-polarity') || '',
+            hasScrolledClass: document.body.classList.contains('has-scrolled'),
+            mediaTransforms: media.map((m) => getComputedStyle(m).transform),
+          };
+        }
+        if (p === 0.5) {
+          downMidTransforms = media.map((m) => getComputedStyle(m).transform);
+        }
 
         for (const el of document.querySelectorAll('h1, h2, h3, p, dt, dd')) {
           const stickyEl = el.closest('[data-ceiling-sticky="top"]');
@@ -3292,6 +3304,63 @@ async function cmdAuditScroll() {
           statesPerSvgTarget[idx].add((st.getAttribute('transform') || '') + '|' + getComputedStyle(st).transform + '|' + relY);
         });
       }
+
+      const upStuckSet = new Set();
+      const upRatios = [0.83, 0.67, 0.5, 0.33, 0.17, 0];
+      let up0Snapshot = null;
+      for (const p of upRatios) {
+        const sy = Math.round(p * maxScroll);
+        applyScrollPos(sy);
+        for (const el of document.querySelectorAll('h1, h2, h3, p, dt, dd')) {
+          const stickyEl = el.closest('[data-ceiling-sticky="top"]');
+          if (stickyEl && sy >= stickyEl.offsetHeight * 0.72) continue;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none') continue;
+          const r = el.getBoundingClientRect();
+          if (r.height <= 0 || r.width <= 0) continue;
+          const midY = (r.top + r.bottom) * 0.5;
+          if (midY >= vh * 0.15 && midY <= vh * 0.85) {
+            if (parseFloat(cs.opacity) < 0.15 || cs.visibility === 'hidden') {
+              upStuckSet.add((el.textContent || '').trim().slice(0, 32));
+            }
+          }
+        }
+        if (p === 0) {
+          up0Snapshot = {
+            bodyPolarity: document.body.getAttribute('data-polarity') || '',
+            hasScrolledClass: document.body.classList.contains('has-scrolled'),
+            mediaTransforms: media.map((m) => getComputedStyle(m).transform),
+          };
+        }
+      }
+
+      let reversibleMediaCount = 0;
+      if (down0Snapshot && up0Snapshot) {
+        for (let idx = 0; idx < media.length; idx++) {
+          const t0 = down0Snapshot.mediaTransforms[idx];
+          const tMid = downMidTransforms[idx];
+          const tUp0 = up0Snapshot.mediaTransforms[idx];
+          const mutated = tMid !== undefined && tMid !== t0;
+          const restored = tUp0 !== undefined && (tUp0 === t0 || tUp0 !== tMid);
+          if (mutated && restored) reversibleMediaCount++;
+        }
+      }
+      const topReturnRestored = Boolean(
+        down0Snapshot &&
+        up0Snapshot &&
+        down0Snapshot.bodyPolarity === up0Snapshot.bodyPolarity &&
+        down0Snapshot.hasScrolledClass === up0Snapshot.hasScrolledClass
+      );
+      const upStuckInvisibleTexts = Array.from(upStuckSet);
+      const bidirectionalAudit = {
+        checked: true,
+        upSteps: upRatios.length,
+        reversibleMediaCount,
+        upStuckInvisibleCount: upStuckInvisibleTexts.length,
+        upStuckInvisibleTexts,
+        topReturnRestored,
+        bidirectionalPass: upStuckInvisibleTexts.length === 0 && topReturnRestored,
+      };
 
       const centerReelScrollTravelPx = Math.round(
         Math.max(0, ...media.map((_, i) => (Number.isFinite(mediaTopMins[i]) ? mediaTopMaxs[i] - mediaTopMins[i] : 0)))
@@ -3415,6 +3484,7 @@ async function cmdAuditScroll() {
         stuckInvisibleTextCount: stuckSet.size,
         svgScrollScrubCount,
         parallaxMediaCount,
+        bidirectionalAudit,
         centerReelScrollTravelPx,
         bodyScrollArchetype,
         fadeUpSpamCount,
@@ -3591,13 +3661,18 @@ async function cmdAuditScroll() {
   const scrollArchetype = storyBlueprint?.motionContract?.scrollArchetype || telemetry.bodyScrollArchetype || null;
   const isCenterReelMode = scrollArchetype === 'fixed-chrome-center-reel' && (telemetry.centerReelScrollTravelPx || 0) >= 200;
 
+  const allowMultiPin = Boolean(
+    hasFlag('--allow-multi-pin') ||
+    storyBlueprint?.allowMultiPin ||
+    storyBlueprint?.antiPptContracts?.maxPinnedShowcases === 'unlimited'
+  );
   const pinnedBeatCount = beatsList.filter((b) => b.isPinnedBeat).length;
-  if (!isCenterReelMode && (pinnedBeatCount >= 2 || (beatsList.length >= 3 && (telemetry.maxScroll ?? 0) < vh * 0.25))) {
+  if (!isCenterReelMode && ((!allowMultiPin && pinnedBeatCount >= 2) || (beatsList.length >= 3 && (telemetry.maxScroll ?? 0) < vh * 0.25))) {
     antiPptViolations.push({
       code: 'PPT_MULTI_SECTION_PIN_TRAP',
       severity: 'critical',
       penalty: 25,
-      detail: `pinnedBeatCount=${pinnedBeatCount}, maxScroll=${telemetry.maxScroll ?? 0}px across ${beatsList.length} beats (fixed slide stage / multi-pin scrolljacking).`,
+      detail: `pinnedBeatCount=${pinnedBeatCount}, allowMultiPin=${allowMultiPin}, maxScroll=${telemetry.maxScroll ?? 0}px across ${beatsList.length} beats (fixed slide stage / multi-pin scrolljacking).`,
     });
   }
 
@@ -3622,6 +3697,23 @@ async function cmdAuditScroll() {
     });
   }
 
+  const bidirAudit = telemetry.bidirectionalAudit || {
+    checked: false,
+    upSteps: 0,
+    reversibleMediaCount: 0,
+    upStuckInvisibleCount: 0,
+    upStuckInvisibleTexts: [],
+    topReturnRestored: true,
+    bidirectionalPass: true,
+  };
+  if (bidirAudit.checked && !bidirAudit.topReturnRestored) {
+    antiPptViolations.push({
+      code: 'SCROLL_UP_STATE_NOT_RESTORED',
+      severity: 'warning',
+      penalty: 12,
+      detail: 'Top polarity/scrolled chrome state did not restore cleanly after UP scroll return to y=0.',
+    });
+  }
   const deadVoidSeams = seamsList.filter((s) => s.deadVoid);
   if (deadVoidSeams.length > 0) {
     antiPptViolations.push({
@@ -3709,6 +3801,7 @@ async function cmdAuditScroll() {
         (!telemetry.hasReducedMotionSupport ? 20 : 0) -
         Math.min(30, telemetry.layoutThrashTransitions.length * 10) -
         Math.min(35, telemetry.stuckInvisibleTextCount * 15) -
+        Math.min(25, (bidirAudit.upStuckInvisibleCount || 0) * 15) -
         (!isCenterReelMode && telemetry.parallaxMediaCount === 0 ? 15 : 0) -
         (telemetry.fadeUpSpamCount > 8 ? 15 : 0) -
         (multiZoomCheck.zoomOutHiddenHeadings > 0 ? 20 : 0) -
@@ -3722,6 +3815,8 @@ async function cmdAuditScroll() {
     telemetry.hasReducedMotionSupport &&
     telemetry.layoutThrashTransitions.length === 0 &&
     telemetry.stuckInvisibleTextCount === 0 &&
+    (bidirAudit.upStuckInvisibleCount || 0) === 0 &&
+    Boolean(bidirAudit.topReturnRestored) &&
     multiZoomCheck.zoomOutHiddenHeadings === 0 &&
     multiZoomCheck.zoomInClippedCaptions === 0 &&
     antiPptCriticalCount === 0 &&
@@ -3729,13 +3824,14 @@ async function cmdAuditScroll() {
     (!storyBlueprintFlag || plumbContinuityPass) &&
     rScrollCraft >= 85;
 
-  const { beats: _bDrop, seams: _sDrop, computedMandatorySnap: _cmsDrop, maxScroll: _msDrop, infiniteAnimations: _iaDrop, ...legacyTelemetry } = telemetry;
+  const { beats: _bDrop, seams: _sDrop, computedMandatorySnap: _cmsDrop, maxScroll: _msDrop, infiniteAnimations: _iaDrop, bidirectionalAudit: _baDrop, ...legacyTelemetry } = telemetry;
   const report = {
     schemaVersion: 'ceiling-scroll-audit-v2',
     htmlFile,
     scrollPass,
     rScrollCraft,
     ...legacyTelemetry,
+    bidirectionalAudit: bidirAudit,
     multiZoomCheck,
     seamAudit,
     plumbLineAudit,
@@ -3747,7 +3843,7 @@ async function cmdAuditScroll() {
   };
   const outJson = path.join(outDir, 'scroll-audit.json');
   fs.writeFileSync(outJson, JSON.stringify(report, null, 2), 'utf8');
-  console.log(`[AUDIT-SCROLL] scrollPass=${scrollPass} | R_scroll=${rScrollCraft}/100 | MotionLock=${motionContractPass} | AntiPpt=${antiPptAudit.antiPptPass} | Plumb=${plumbContinuityPass} (${seamsList.length} seams) | ParallaxMedia=${telemetry.parallaxMediaCount} | Thrash=${telemetry.layoutThrashTransitions.length} | Stuck=${telemetry.stuckInvisibleTextCount} -> ${filmstripPath}`);
+  console.log(`[AUDIT-SCROLL] scrollPass=${scrollPass} | R_scroll=${rScrollCraft}/100 | Bidir=${bidirAudit.bidirectionalPass} | MotionLock=${motionContractPass} | AntiPpt=${antiPptAudit.antiPptPass} | Plumb=${plumbContinuityPass} (${seamsList.length} seams) | ParallaxMedia=${telemetry.parallaxMediaCount} | Thrash=${telemetry.layoutThrashTransitions.length} | Stuck=${telemetry.stuckInvisibleTextCount} -> ${filmstripPath}`);
   console.log(JSON.stringify(report, null, 2));
 
   if (strict && !scrollPass) {
@@ -4255,10 +4351,11 @@ async function cmdStoryBlueprint() {
   const intent = getFlag('--intent', 'Editorial narrative experience');
   const plumbFlag = getFlag('--plumb-lines', null);
   const bpFlag = getFlag('--blueprint', null);
+  const liveBpFlag = getFlag('--live-blueprint', null);
   const motionBpFlag = getFlag('--motion-blueprint', null);
   const idleLoopFlag = getFlag('--idle-loop', null);
   const motionChoreoFlag = getFlag('--motion-choreography', null);
-  const allowMultiPin = hasFlag('--allow-multi-pin');
+  let allowMultiPin = hasFlag('--allow-multi-pin');
   const strict = hasFlag('--strict');
   const outDir = path.resolve(getFlag('--out', path.join(process.cwd(), '.ceiling', 'story-blueprint')));
   ensureDir(outDir);
@@ -4285,13 +4382,25 @@ async function cmdStoryBlueprint() {
   const refBlueprint = bpFlag && fs.existsSync(path.resolve(bpFlag))
     ? JSON.parse(fs.readFileSync(path.resolve(bpFlag), 'utf8'))
     : null;
+  const liveBp = liveBpFlag && fs.existsSync(path.resolve(liveBpFlag))
+    ? JSON.parse(fs.readFileSync(path.resolve(liveBpFlag), 'utf8'))
+    : null;
   const motionBlueprint = motionBpFlag && fs.existsSync(path.resolve(motionBpFlag))
     ? JSON.parse(fs.readFileSync(path.resolve(motionBpFlag), 'utf8'))
     : null;
+  if (liveBp && ((liveBp.pinnedSectionCount ?? 0) >= 2 || liveBp.replicationContract?.allowMultiPinRecommended || liveBp.inferredCapabilities?.hasMultiPhasePinnedSection)) {
+    allowMultiPin = true;
+  }
   const plumbLines = resolveStoryPlumbLines(plumbFlag, rawInput, refBlueprint);
+  const detectedChoreo = [];
+  if (liveBp?.inferredCapabilities?.hasBidirectionalReversibleScroll) detectedChoreo.push('bidirectional-reversible-scroll');
+  if (liveBp?.inferredCapabilities?.hasMultiPhasePinnedSection) detectedChoreo.push('multi-phase-pinned-section');
+  if (liveBp?.inferredCapabilities?.hasVelocityReactiveInertia) detectedChoreo.push('velocity-reactive-inertia');
+  const explicitChoreo = motionChoreoFlag ? motionChoreoFlag.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  const mergedChoreo = [...new Set([...explicitChoreo, ...detectedChoreo])];
   const motionContractInput = {
     ...(idleLoopFlag ? { idleLoopPolicy: idleLoopFlag } : {}),
-    ...(motionChoreoFlag ? { scrollChoreography: motionChoreoFlag.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+    ...(mergedChoreo.length ? { scrollChoreography: mergedChoreo } : {}),
   };
   const compiled = compileStoryBlueprint({ rawInput, intent, plumbLines, refBlueprint, motionBlueprint, allowMultiPin, motionContractInput });
 
@@ -5075,7 +5184,7 @@ function cmdInstallSkill() {
     else if (hasFlag('--story-blueprint')) await cmdStoryBlueprint();
     else if (hasFlag('--install-skill')) cmdInstallSkill();
     else {
-      console.log(`DesignFlow Ceiling-Taste Engine v0.14.0 Usage:
+      console.log(`DesignFlow Ceiling-Taste Engine v0.15.0 Usage:
   node ceiling-taste.mjs --decompile-live (--url <urlOrHtmlOrDir> | --cdp-endpoint <http://127.0.0.1:PORT> [--url <targetFilter>]) [--size 1440x900] [--max-selectors 12] --out <dir>
   node ceiling-taste.mjs --extract-trajectory (--url <urlOrHtml> | --import-json <probe.json> [--shots-dir <dir>]) [--samples 21] [--size 1440x900] --out <dir>
   node ceiling-taste.mjs --audit-trajectory --target <htmlOrDirOrUrl> --reference <trajectory.json> [--archetype auto|portfolio-immersion|task-tool|technical-manual] [--strict] --out <dir>
